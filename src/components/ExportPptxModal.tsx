@@ -33,7 +33,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
   onExport,
 }) => {
   const today = parseISODate(getTodayISO());
-  const [title, setTitle] = useState('GovCon Business Development Pipeline Review');
+  const [title, setTitle] = useState('TENICA Global Solutions — BD Pipeline Review');
   const [includePipeline, setIncludePipeline] = useState(true);
   const [includeWaterfall, setIncludeWaterfall] = useState(true);
   const [includeCalendar, setIncludeCalendar] = useState(true);
@@ -54,7 +54,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
     e.preventDefault();
     if (nothingSelected || isExporting) return;
     await onExport({
-      presentationTitle: title.trim() || 'GovCon Business Development Pipeline Review',
+      presentationTitle: title.trim() || 'TENICA Global Solutions — BD Pipeline Review',
       includePipeline,
       includeWaterfall,
       includeCalendar,
@@ -75,7 +75,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
       <div className="w-full max-w-lg bg-white border border-slate-200 rounded-lg shadow-xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="w-5 h-5 text-blue-700" />
+            <FileSpreadsheet className="w-5 h-5 text-[#8E2439]" />
             <h2 id="export-pptx-title" className="text-base font-semibold text-slate-900">
               Export PowerPoint Presentation (.pptx)
             </h2>
@@ -230,7 +230,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
             <button
               type="submit"
               disabled={nothingSelected || isExporting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#8E2439] rounded-md hover:bg-[#751C2E] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isExporting ? (
                 <>

@@ -4,6 +4,11 @@
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-tenica: #8E2439;
+  --color-tenica-dark: #751C2E;
+  --color-tenica-light: #A52B43;
+  --color-tenica-tint: #FDF2F4;
+  --color-tenica-border: #F3CDD4;
 }
 
 @layer base {

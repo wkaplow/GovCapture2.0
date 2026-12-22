@@ -20,6 +20,10 @@ import {
 import { PptxExportOptions } from '../components/ExportPptxModal';
 
 export const PPTX_COLORS = {
+  charcoal: '14161A',
+  tenica: '8E2439',
+  tenicaDark: '751C2E',
+  tenicaSoft: 'F3B8C4',
   navy: '0F172A',
   slate800: '1E293B',
   slate700: '334155',
@@ -65,7 +69,8 @@ export function addStandardSlideHeader(
   pptx: PptxGenJS,
   sectionTitle: string,
   subtitle: string,
-  pageNum: number
+  pageNum: number,
+  logoDataUri?: string | null
 ) {
   slide.background = { color: PPTX_COLORS.white };
 
@@ -74,41 +79,61 @@ export function addStandardSlideHeader(
     y: 0,
     w: 13.333,
     h: 0.08,
-    fill: { color: PPTX_COLORS.navy },
-    line: { color: PPTX_COLORS.navy, width: 0 },
+    fill: { color: PPTX_COLORS.tenica },
+    line: { color: PPTX_COLORS.tenica, width: 0 },
   });
 
   slide.addText(sectionTitle, {
     x: 0.5,
     y: 0.25,
-    w: 9.6,
+    w: 9.2,
     h: 0.4,
     fontFace: PPTX_FONT.heading,
     fontSize: 20,
     bold: true,
-    color: PPTX_COLORS.navy,
+    color: PPTX_COLORS.charcoal,
   });
 
   slide.addText(subtitle, {
     x: 0.5,
     y: 0.63,
-    w: 9.8,
+    w: 9.4,
     h: 0.28,
     fontFace: PPTX_FONT.body,
     fontSize: 10.5,
     color: PPTX_COLORS.slate500,
   });
 
-  slide.addText(`GovCapture  |  Slide ${pageNum}`, {
-    x: 10.6,
-    y: 0.3,
-    w: 2.23,
-    h: 0.3,
-    align: 'right',
-    fontFace: PPTX_FONT.mono,
-    fontSize: 9.5,
-    color: PPTX_COLORS.slate500,
-  });
+  if (logoDataUri) {
+    slide.addImage({
+      data: logoDataUri,
+      x: 10.45,
+      y: 0.22,
+      w: 1.5,
+      h: 0.42,
+    });
+    slide.addText(`Slide ${pageNum}`, {
+      x: 12.02,
+      y: 0.3,
+      w: 0.81,
+      h: 0.3,
+      align: 'right',
+      fontFace: PPTX_FONT.mono,
+      fontSize: 9.5,
+      color: PPTX_COLORS.slate500,
+    });
+  } else {
+    slide.addText(`TENICA Global Solutions  |  Slide ${pageNum}`, {
+      x: 9.8,
+      y: 0.3,
+      w: 3.03,
+      h: 0.3,
+      align: 'right',
+      fontFace: PPTX_FONT.mono,
+      fontSize: 9.5,
+      color: PPTX_COLORS.slate500,
+    });
+  }
 
   slide.addShape(pptx.ShapeType.line, {
     x: 0.5,
@@ -126,7 +151,8 @@ export function buildWaterfallSlides(
   activities: CaptureActivity[],
   options: PptxExportOptions,
   todayISO: string,
-  startPageNum: number
+  startPageNum: number,
+  logoDataUri?: string | null
 ): number {
   let pageNum = startPageNum;
   const waterfallRows = opportunities
@@ -229,7 +255,8 @@ export function buildWaterfallSlides(
         ? `Master Opportunity Timeline Waterfall (${p + 1}/${wfPages})`
         : 'Master Opportunity Timeline Waterfall',
       `Window: ${formatShortDate(windowStart)} — ${formatShortDate(windowEnd)}  ·  Diamonds: Gov Milestones  ·  Squares: Internal Activities`,
-      pageNum
+      pageNum,
+      logoDataUri
     );
 
     const rowH = 0.62;
@@ -536,7 +563,8 @@ export function buildCalendarAndActionsSlides(
   activities: CaptureActivity[],
   options: PptxExportOptions,
   todayISO: string,
-  startPageNum: number
+  startPageNum: number,
+  logoDataUri?: string | null
 ): number {
   let pageNum = startPageNum;
 
@@ -550,7 +578,8 @@ export function buildCalendarAndActionsSlides(
       pptx,
       `Events & Deadlines Calendar — ${formatMonthYear(calendarYear, calendarMonth)}`,
       'Government milestones, Industry Days, RFP amendments, protest clocks, and internal capture activities',
-      pageNum
+      pageNum,
+      logoDataUri
     );
 
     type CalEntry = {
@@ -720,7 +749,8 @@ export function buildCalendarAndActionsSlides(
       pptx,
       'Upcoming Government Deadlines & Priority Capture Activities',
       'Next 10 open government timeline dates paired with top near-term internal team deliverables',
-      pageNum
+      pageNum,
+      logoDataUri
     );
 
     actSlide.addText('Upcoming Government Milestones', {

@@ -25,18 +25,39 @@ import {
   truncateText,
 } from './pptxWaterfallAndCalendar';
 
+import { TENICA_LOGO_SRC } from '../components/TenicaLogo';
+
+async function loadTenicaLogoDataUri(): Promise<string | null> {
+  try {
+    const res = await fetch(TENICA_LOGO_SRC);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function exportGovConPresentation(
   opportunities: Opportunity[],
   milestones: GovMilestone[],
   activities: CaptureActivity[],
   options: PptxExportOptions
 ): Promise<string> {
+  const logoDataUri = await loadTenicaLogoDataUri();
+
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
-  pptx.author = 'GovCapture';
-  pptx.company = 'GovCapture Business Development';
+  pptx.author = 'TENICA Global Solutions';
+  pptx.company = 'TENICA Global Solutions';
   pptx.title = options.presentationTitle;
-  pptx.subject = 'Government Contracting Business Development Pipeline Briefing';
+  pptx.subject = 'TENICA Global Solutions — Government Contracting BD Pipeline Briefing';
 
   const todayISO = getTodayISO();
   let pageNum = 0;
@@ -68,28 +89,56 @@ export async function exportGovConPresentation(
       y: 0,
       w: 13.333,
       h: 2.35,
-      fill: { color: PPTX_COLORS.navy },
-      line: { color: PPTX_COLORS.navy, width: 0 },
+      fill: { color: PPTX_COLORS.charcoal },
+      line: { color: PPTX_COLORS.charcoal, width: 0 },
     });
 
-    cover.addText('GOVCAPTURE  ·  EXECUTIVE CAPTURE BRIEFING', {
+    cover.addShape(pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 13.333,
+      h: 0.1,
+      fill: { color: PPTX_COLORS.tenica },
+      line: { color: PPTX_COLORS.tenica, width: 0 },
+    });
+
+    if (logoDataUri) {
+      cover.addShape(pptx.ShapeType.roundRect, {
+        x: 10.12,
+        y: 0.48,
+        w: 2.56,
+        h: 0.86,
+        rectRadius: 0.08,
+        fill: { color: PPTX_COLORS.white },
+        line: { color: PPTX_COLORS.slate200, width: 0.5 },
+      });
+      cover.addImage({
+        data: logoDataUri,
+        x: 10.26,
+        y: 0.59,
+        w: 2.28,
+        h: 0.64,
+      });
+    }
+
+    cover.addText('TENICA GLOBAL SOLUTIONS  ·  EXECUTIVE CAPTURE BRIEFING', {
       x: 0.65,
       y: 0.42,
-      w: 10,
+      w: 9.2,
       h: 0.3,
       fontFace: PPTX_FONT.mono,
       fontSize: 10,
       bold: true,
-      color: '93C5FD',
+      color: PPTX_COLORS.tenicaSoft,
     });
 
     cover.addText(options.presentationTitle, {
       x: 0.65,
       y: 0.8,
-      w: 11.8,
+      w: 9.2,
       h: 0.72,
       fontFace: PPTX_FONT.heading,
-      fontSize: 28,
+      fontSize: 26,
       bold: true,
       color: PPTX_COLORS.white,
     });
@@ -304,7 +353,8 @@ export async function exportGovConPresentation(
           ? `Business Development Pipeline Ledger (${p + 1}/${totalPages})`
           : 'Business Development Pipeline Ledger',
         `Ordered by estimated ceiling  ·  Total Pipeline: ${formatCompactCurrency(totalCeiling)}  ·  Weighted: ${formatCompactCurrency(weightedValue)}`,
-        pageNum
+        pageNum,
+        logoDataUri
       );
 
       const headerRow: PptxGenJS.TableRow = [
@@ -372,7 +422,8 @@ export async function exportGovConPresentation(
       activities,
       options,
       todayISO,
-      pageNum
+      pageNum,
+      logoDataUri
     );
   }
 
@@ -384,10 +435,11 @@ export async function exportGovConPresentation(
     activities,
     options,
     todayISO,
-    pageNum
+    pageNum,
+    logoDataUri
   );
 
-  const fileName = `GovCapture-Pipeline-Briefing-${todayISO}.pptx`;
+  const fileName = `TENICA-GovCapture-Pipeline-Briefing-${todayISO}.pptx`;
   await pptx.writeFile({ fileName });
   return fileName;
 }

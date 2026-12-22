@@ -32,6 +32,7 @@ import { TimelineWaterfallView } from './components/TimelineWaterfallView';
 import { InitialGovTimeline, OpportunityModal } from './components/OpportunityModal';
 import { ActivityModal } from './components/ActivityModal';
 import { ExportPptxModal, PptxExportOptions } from './components/ExportPptxModal';
+import { TenicaLogo } from './components/TenicaLogo';
 import { exportGovConPresentation } from './utils/exportPptx';
 import { diffDaysFromToday } from './utils/dateUtils';
 
@@ -330,7 +331,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `govcapture-pipeline-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `tenica-govcapture-pipeline-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showNotice('Exported pipeline backup JSON.');
@@ -397,8 +398,8 @@ export default function App() {
   if (authChecking) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-slate-600 text-sm gap-2">
-        <Loader2 className="w-4 h-4 animate-spin text-blue-700" />
-        Loading GovCapture...
+        <Loader2 className="w-4 h-4 animate-spin text-[#8E2439]" />
+        Loading TENICA GovCapture...
       </div>
     );
   }
@@ -465,20 +466,21 @@ export default function App() {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-slate-900 text-slate-100">
-      {/* Brand Wordmark */}
-      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+    <div className="flex flex-col h-full bg-[#14161A] text-slate-100">
+      {/* Brand Lockup on Crisp White Surface for Full Logo Contrast */}
+      <div className="h-16 px-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => handleNavClick('pipeline')}
-          className="text-lg font-display font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+          className="flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8E2439] rounded"
+          aria-label="TENICA Global Solutions Home"
         >
-          GovCapture
+          <TenicaLogo className="h-9 w-auto max-w-[184px]" />
         </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 text-slate-400 hover:text-white"
+          className="lg:hidden p-1.5 text-slate-500 hover:text-slate-900"
           aria-label="Close navigation"
         >
           <X className="w-5 h-5" />
@@ -497,8 +499,8 @@ export default function App() {
               onClick={() => handleNavClick(item.id)}
               className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
                 isActive || isPipelineDetail
-                  ? 'bg-blue-700 text-white'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  ? 'bg-[#8E2439] text-white'
+                  : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -508,7 +510,7 @@ export default function App() {
               {typeof item.count === 'number' && (
                 <span
                   className={`text-xs font-mono tabular-nums ${
-                    isActive || isPipelineDetail ? 'text-blue-100' : 'text-slate-400'
+                    isActive || isPipelineDetail ? 'text-rose-100' : 'text-slate-400'
                   }`}
                 >
                   {item.count}
@@ -534,8 +536,8 @@ export default function App() {
                   }}
                   className={`w-full text-left px-2 py-1.5 rounded text-xs transition-colors truncate block ${
                     isSelected
-                      ? 'bg-slate-800 text-white font-medium'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      ? 'bg-white/15 text-white font-medium'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
                   }`}
                   title={`${opp.agency} — ${opp.title}`}
                 >
@@ -551,14 +553,14 @@ export default function App() {
       </nav>
 
       {/* Exports & Data Controls */}
-      <div className="p-4 border-t border-slate-800 space-y-2 text-xs shrink-0">
+      <div className="p-4 border-t border-white/10 space-y-2 text-xs shrink-0">
         <button
           type="button"
           onClick={() => {
             setPptxModalOpen(true);
             setMobileMenuOpen(false);
           }}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 font-medium text-white bg-blue-700 hover:bg-blue-600 rounded transition-colors whitespace-nowrap"
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 font-medium text-white bg-[#8E2439] hover:bg-[#751C2E] rounded transition-colors whitespace-nowrap"
         >
           <Presentation className="w-3.5 h-3.5" />
           Export PowerPoint (.pptx)
@@ -568,7 +570,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleExport}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-slate-800 hover:bg-slate-700 rounded transition-colors whitespace-nowrap"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-white/10 hover:bg-white/15 rounded transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             JSON
@@ -578,7 +580,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-slate-800 hover:bg-slate-700 rounded transition-colors whitespace-nowrap"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-white/10 hover:bg-white/15 rounded transition-colors whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Import
@@ -635,14 +637,14 @@ export default function App() {
       </div>
 
       {/* Signed-In User Account Footer */}
-      <div className="px-4 py-3 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-slate-950/40">
+      <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between gap-2 shrink-0 bg-black/25">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-white truncate">{currentUser.name}</div>
           <div className="text-[11px] font-mono text-slate-400 truncate">{currentUser.email}</div>
           <div
             className={`text-[11px] font-medium mt-0.5 ${
               currentUser.role === 'administrator'
-                ? 'text-blue-400'
+                ? 'text-[#E88396]'
                 : currentUser.role === 'member'
                   ? 'text-slate-300'
                   : 'text-slate-400'
@@ -654,7 +656,7 @@ export default function App() {
         <button
           type="button"
           onClick={handleSignOut}
-          className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors shrink-0"
+          className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors shrink-0"
           title="Sign out"
           aria-label="Sign out"
         >
@@ -667,7 +669,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-800 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-slate-200 sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
@@ -697,7 +699,7 @@ export default function App() {
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm font-medium text-slate-600 truncate">
-              <span className="text-slate-400">GovCapture</span>
+              <span className="text-slate-500">TENICA GovCapture</span>
               <span className="mx-2 text-slate-300" aria-hidden="true">
                 /
               </span>
@@ -743,7 +745,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleOpenNewOpportunity}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#8E2439] rounded-md hover:bg-[#751C2E] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   New Opportunity
