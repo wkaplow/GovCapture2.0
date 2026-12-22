@@ -358,6 +358,20 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
                 {opportunity.incumbent}
               </div>
             </div>
+            <div className={opportunity.contractorRole === 'Sub-Contractor' ? '' : 'col-span-2'}>
+              <div className="text-xs text-slate-500">Pursuit Role</div>
+              <div className="font-medium text-slate-900 mt-0.5">
+                {opportunity.contractorRole || 'Prime Contractor'}
+              </div>
+            </div>
+            {opportunity.contractorRole === 'Sub-Contractor' && (
+              <div>
+                <div className="text-xs text-slate-500">Prime Contractor</div>
+                <div className="font-medium text-slate-900 mt-0.5 truncate">
+                  {opportunity.primeContractorName || 'TBD'}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

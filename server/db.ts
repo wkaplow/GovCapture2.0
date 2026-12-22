@@ -38,6 +38,8 @@ export interface OpportunityRecord {
   contractVehicle: string;
   naicsCode: string;
   setAside: string;
+  contractorRole: string;
+  primeContractorName?: string;
   contractType: string;
   captureManager: string;
   contractingOfficer: string;
@@ -158,6 +160,8 @@ const VALID_SET_ASIDES = new Set([
   'ECP',
 ]);
 
+const VALID_CONTRACTOR_ROLES = new Set(['Prime Contractor', 'Sub-Contractor']);
+
 function asString(val: unknown, fallback = '', maxLen = 2000): string {
   if (typeof val !== 'string') return fallback;
   return val.slice(0, maxLen);
@@ -224,7 +228,16 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
       ? estimatedValuePerYear * totalYears
       : rawEstimatedTotal;
 
-    opportunities.push({
+    const rawContractorRole = asString(o.contractorRole, 'Prime Contractor', 64);
+    const contractorRole = VALID_CONTRACTOR_ROLES.has(rawContractorRole)
+      ? rawContractorRole
+      : 'Prime Contractor';
+    const rawPrimeName =
+      typeof o.primeContractorName === 'string' ? o.primeContractorName.trim() : '';
+    const primeContractorName =
+      contractorRole === 'Sub-Contractor' ? asOptionalString(rawPrimeName, 200) : undefined;
+
+    const oppRecord: OpportunityRecord = {
       id,
       solicitationNumber: asString(o.solicitationNumber, '', 120),
       title: asString(o.title, 'Untitled Opportunity', 300),
@@ -239,6 +252,7 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
       contractVehicle: asString(o.contractVehicle, '', 150),
       naicsCode: asString(o.naicsCode, '', 64),
       setAside: VALID_SET_ASIDES.has(setAside) ? setAside : 'Full & Open',
+      contractorRole,
       contractType: asString(o.contractType, '', 64),
       captureManager: asString(o.captureManager, '', 120),
       contractingOfficer: asString(o.contractingOfficer, '', 120),
@@ -246,7 +260,11 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
       summary: asString(o.summary, '', 5000),
       winThemes,
       updatedAt: asString(o.updatedAt, new Date().toISOString().slice(0, 10), 32),
-    });
+    };
+    if (primeContractorName !== undefined) {
+      oppRecord.primeContractorName = primeContractorName;
+    }
+    opportunities.push(oppRecord);
   }
 
   const seenMilestoneIds = new Set<string>();
@@ -415,6 +433,8 @@ export class GovCaptureDatabase {
         contract_vehicle TEXT NOT NULL,
         naics_code TEXT NOT NULL,
         set_aside TEXT NOT NULL,
+        contractor_role TEXT NOT NULL DEFAULT 'Prime Contractor',
+        prime_contractor_name TEXT,
         contract_type TEXT NOT NULL,
         capture_manager TEXT NOT NULL,
         contracting_officer TEXT NOT NULL,
@@ -499,6 +519,12 @@ export class GovCaptureDatabase {
     }
     if (!colNames.has('option_years')) {
       this.db.exec('ALTER TABLE opportunities ADD COLUMN option_years REAL NOT NULL DEFAULT 0');
+    }
+    if (!colNames.has('contractor_role')) {
+      this.db.exec("ALTER TABLE opportunities ADD COLUMN contractor_role TEXT NOT NULL DEFAULT 'Prime Contractor'");
+    }
+    if (!colNames.has('prime_contractor_name')) {
+      this.db.exec('ALTER TABLE opportunities ADD COLUMN prime_contractor_name TEXT');
     }
   }
 
@@ -763,7 +789,12 @@ export class GovCaptureDatabase {
             ? estimatedValue / (baseYears + optionYears)
             : estimatedValue;
 
-      return {
+      const rawRole = String(r.contractor_role ?? 'Prime Contractor');
+      const contractorRole = VALID_CONTRACTOR_ROLES.has(rawRole)
+        ? rawRole
+        : 'Prime Contractor';
+
+      const oppRec: OpportunityRecord = {
         id: String(r.id),
         solicitationNumber: String(r.solicitation_number),
         title: String(r.title),
@@ -778,6 +809,7 @@ export class GovCaptureDatabase {
         contractVehicle: String(r.contract_vehicle),
         naicsCode: String(r.naics_code),
         setAside: String(r.set_aside),
+        contractorRole,
         contractType: String(r.contract_type),
         captureManager: String(r.capture_manager),
         contractingOfficer: String(r.contracting_officer),
@@ -786,6 +818,15 @@ export class GovCaptureDatabase {
         winThemes,
         updatedAt: String(r.updated_at),
       };
+      if (
+        contractorRole === 'Sub-Contractor' &&
+        r.prime_contractor_name !== null &&
+        r.prime_contractor_name !== undefined &&
+        String(r.prime_contractor_name).trim().length > 0
+      ) {
+        oppRec.primeContractorName = String(r.prime_contractor_name).trim();
+      }
+      return oppRec;
     });
 
     const msRows = this.db
@@ -883,9 +924,10 @@ export class GovCaptureDatabase {
         id, sort_order, solicitation_number, title, agency, sub_agency, stage,
         estimated_value, estimated_value_per_year, base_years, option_years,
         p_win, contract_vehicle, naics_code, set_aside,
+        contractor_role, prime_contractor_name,
         contract_type, capture_manager, contracting_officer, incumbent,
         summary, win_themes_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     snapshot.opportunities.forEach((opp, idx) => {
@@ -905,6 +947,8 @@ export class GovCaptureDatabase {
         opp.contractVehicle,
         opp.naicsCode,
         opp.setAside,
+        opp.contractorRole,
+        opp.contractorRole === 'Sub-Contractor' ? (opp.primeContractorName ?? null) : null,
         opp.contractType,
         opp.captureManager,
         opp.contractingOfficer,

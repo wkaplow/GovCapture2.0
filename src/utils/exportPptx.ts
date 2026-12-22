@@ -17,6 +17,7 @@ import {
 } from './dateUtils';
 import { PptxExportOptions } from '../components/ExportPptxModal';
 import {
+  addStandardSlideFooter,
   addStandardSlideHeader,
   buildCalendarAndActionsSlides,
   buildWaterfallSlides,
@@ -336,6 +337,8 @@ export async function exportGovConPresentation(
       });
     });
 
+    addStandardSlideFooter(cover, pptx);
+
     // Paginated Pipeline Ledger Table
     const sortedOpps = [...opportunities].sort((a, b) => b.estimatedValue - a.estimatedValue);
     const pageSize = 8;
@@ -389,9 +392,14 @@ export async function exportGovConPresentation(
                 : PPTX_COLORS.slate700;
         }
 
+        const roleTag =
+          opp.contractorRole === 'Sub-Contractor'
+            ? `Sub${opp.primeContractorName ? ` (Prime: ${truncateText(opp.primeContractorName, 20)})` : ''}`
+            : 'Prime';
+
         return [
           { text: opp.solicitationNumber, options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 8.5, color: PPTX_COLORS.slate700 } },
-          { text: `${truncateText(opp.title, 44)}\n${opp.agency} / ${opp.subAgency}  ·  ${opp.contractVehicle}  ·  ${opp.setAside}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 9, color: PPTX_COLORS.navy } },
+          { text: `${truncateText(opp.title, 44)}\n${opp.agency} / ${opp.subAgency}  ·  ${opp.contractVehicle}  ·  ${opp.setAside}  ·  ${roleTag}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 8.5, color: PPTX_COLORS.navy } },
           { text: `0${STAGE_MAP[opp.stage].order}. ${STAGE_MAP[opp.stage].label}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 9, bold: true, color: opp.stage === 'protest' ? PPTX_COLORS.red700 : PPTX_COLORS.blue700 } },
           { text: formatCompactCurrency(opp.estimatedValue), options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 9.5, bold: true, align: 'right', color: PPTX_COLORS.navy } },
           { text: `${opp.pWin}%`, options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 9.5, align: 'right', color: PPTX_COLORS.slate700 } },
@@ -405,7 +413,7 @@ export async function exportGovConPresentation(
         y: 1.15,
         w: 12.333,
         colW: [1.55, 3.35, 1.48, 0.95, 0.65, 3.55, 0.8],
-        rowH: [0.38, ...slice.map(() => 0.68)],
+        rowH: [0.36, ...slice.map(() => 0.65)],
         border: { type: 'solid', pt: 0.5, color: PPTX_COLORS.slate200 },
         valign: 'middle',
         margin: [0.05, 0.08, 0.05, 0.08],

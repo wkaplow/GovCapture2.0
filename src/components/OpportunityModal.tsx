@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import {
+  ContractorRole,
   LIFECYCLE_STAGES,
   LifecycleStage,
   Opportunity,
@@ -40,6 +41,11 @@ const SET_ASIDE_OPTIONS: SetAsideType[] = [
   'ECP',
 ];
 
+const CONTRACTOR_ROLE_OPTIONS: ContractorRole[] = [
+  'Prime Contractor',
+  'Sub-Contractor',
+];
+
 export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   isOpen,
   editingOpportunity,
@@ -60,6 +66,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const [contractVehicle, setContractVehicle] = useState('Open Market');
   const [naicsCode, setNaicsCode] = useState('541512');
   const [setAside, setSetAside] = useState<SetAsideType>('Full & Open');
+  const [contractorRole, setContractorRole] = useState<ContractorRole>('Prime Contractor');
+  const [primeContractorName, setPrimeContractorName] = useState('');
   const [contractType, setContractType] = useState('FFP');
   const [captureManager, setCaptureManager] = useState('');
   const [contractingOfficer, setContractingOfficer] = useState('');
@@ -100,6 +108,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setContractVehicle(editingOpportunity.contractVehicle);
       setNaicsCode(editingOpportunity.naicsCode);
       setSetAside(editingOpportunity.setAside);
+      setContractorRole(editingOpportunity.contractorRole || 'Prime Contractor');
+      setPrimeContractorName(editingOpportunity.primeContractorName || '');
       setContractType(editingOpportunity.contractType);
       setCaptureManager(editingOpportunity.captureManager);
       setContractingOfficer(editingOpportunity.contractingOfficer);
@@ -119,6 +129,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setContractVehicle('Alliant 3');
       setNaicsCode('541512');
       setSetAside('Full & Open');
+      setContractorRole('Prime Contractor');
+      setPrimeContractorName('');
       setContractType('FFP');
       const defaultManager =
         currentUserName ||
@@ -155,6 +167,11 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       return;
     }
 
+    if (contractorRole === 'Sub-Contractor' && !primeContractorName.trim()) {
+      setError('Please enter the Prime Contractor name when pursuing as a Sub-Contractor.');
+      return;
+    }
+
     const numericPWin = Math.min(100, Math.max(0, Math.round(Number(pWin) || 0)));
     const themes = winThemesText
       .split('\n')
@@ -176,6 +193,10 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
         contractVehicle: contractVehicle.trim() || 'Open Market',
         naicsCode: naicsCode.trim() || '541512',
         setAside,
+        contractorRole,
+        ...(contractorRole === 'Sub-Contractor' && primeContractorName.trim()
+          ? { primeContractorName: primeContractorName.trim() }
+          : {}),
         contractType: contractType.trim() || 'FFP',
         captureManager: captureManager.trim() || 'Unassigned',
         contractingOfficer: contractingOfficer.trim() || 'TBD',
@@ -354,6 +375,39 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 {formatCurrency(calculatedTotalValue)}
               </div>
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Pursuit Role
+              </label>
+              <select
+                value={contractorRole}
+                onChange={(e) => setContractorRole(e.target.value as ContractorRole)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              >
+                {CONTRACTOR_ROLE_OPTIONS.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {contractorRole === 'Sub-Contractor' && (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Prime Contractor Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={primeContractorName}
+                  onChange={(e) => setPrimeContractorName(e.target.value)}
+                  placeholder="Enter the Prime Contractor company name"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">

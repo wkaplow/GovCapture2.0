@@ -53,6 +53,30 @@ export const PPTX_FONT = {
   mono: 'Consolas',
 };
 
+export const PPTX_FOOTER_TEXT = 'TENICA Global Solutions - Confidential & Proprietary';
+
+export function addStandardSlideFooter(slide: PptxGenJS.Slide, pptx: PptxGenJS) {
+  slide.addShape(pptx.ShapeType.line, {
+    x: 0.5,
+    y: 7.08,
+    w: 12.333,
+    h: 0,
+    line: { color: PPTX_COLORS.slate200, width: 0.75 },
+  });
+
+  slide.addText(PPTX_FOOTER_TEXT, {
+    x: 0.5,
+    y: 7.13,
+    w: 12.333,
+    h: 0.24,
+    align: 'center',
+    valign: 'middle',
+    fontFace: PPTX_FONT.body,
+    fontSize: 8.5,
+    color: PPTX_COLORS.slate500,
+  });
+}
+
 export function truncateText(text: string, maxLen: number): string {
   if (text.length <= maxLen) return text;
   return `${text.slice(0, Math.max(0, maxLen - 1)).trimEnd()}…`;
@@ -142,6 +166,8 @@ export function addStandardSlideHeader(
     h: 0,
     line: { color: PPTX_COLORS.slate200, width: 1 },
   });
+
+  addStandardSlideFooter(slide, pptx);
 }
 
 export function buildWaterfallSlides(
@@ -520,7 +546,7 @@ export function buildWaterfallSlides(
       });
     }
 
-    const legY = 6.92;
+    const legY = 6.74;
     const legendEntries = [
       { label: 'Gov Submission / Q&A Due', color: PPTX_COLORS.amber600, shape: 'diamond' as const },
       { label: 'Release / Industry Day / Orals', color: PPTX_COLORS.blue700, shape: 'diamond' as const },
@@ -624,10 +650,10 @@ export function buildCalendarAndActionsSlides(
     const firstOfMonth = new Date(calendarYear, calendarMonth, 1);
     const gridStart = new Date(calendarYear, calendarMonth, 1 - firstOfMonth.getDay());
     const gridX = 0.5;
-    const gridY = 1.12;
+    const gridY = 1.08;
     const colW = 12.333 / 7;
-    const dayHeaderH = 0.32;
-    const cellH = 0.94;
+    const dayHeaderH = 0.3;
+    const cellH = 0.91;
     const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
     weekdays.forEach((wd, i) => {
@@ -684,7 +710,7 @@ export function buildCalendarAndActionsSlides(
 
       const dayEvs = byDate.get(iso) || [];
       dayEvs.slice(0, 3).forEach((ev, eIdx) => {
-        const ey = cy + 0.24 + eIdx * 0.21;
+        const ey = cy + 0.22 + eIdx * 0.21;
         const fillCol =
           ev.tone === 'amber'
             ? PPTX_COLORS.amber100
@@ -818,10 +844,10 @@ export function buildCalendarAndActionsSlides(
 
     actSlide.addTable([msHeader, ...msRows], {
       x: 0.5,
-      y: 1.44,
+      y: 1.4,
       w: 6.0,
       colW: [0.95, 4.15, 0.9],
-      rowH: [0.34, ...msRows.map(() => 0.52)],
+      rowH: [0.32, ...msRows.map(() => 0.5)],
       border: { type: 'solid', pt: 0.5, color: PPTX_COLORS.slate200 },
       valign: 'middle',
       margin: [0.04, 0.06, 0.04, 0.06],
@@ -905,10 +931,10 @@ export function buildCalendarAndActionsSlides(
 
     actSlide.addTable([actHeader, ...actRows], {
       x: 6.83,
-      y: 1.44,
+      y: 1.4,
       w: 6.0,
       colW: [0.95, 4.15, 0.9],
-      rowH: [0.34, ...actRows.map(() => 0.52)],
+      rowH: [0.32, ...actRows.map(() => 0.5)],
       border: { type: 'solid', pt: 0.5, color: PPTX_COLORS.slate200 },
       valign: 'middle',
       margin: [0.04, 0.06, 0.04, 0.06],

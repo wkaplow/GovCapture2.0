@@ -110,6 +110,8 @@ export type SetAsideType =
   | 'HUBZone'
   | 'ECP';
 
+export type ContractorRole = 'Prime Contractor' | 'Sub-Contractor';
+
 export type MilestoneType =
   | 'rfi_release'
   | 'rfi_due'
@@ -207,6 +209,8 @@ export interface Opportunity {
   contractVehicle: string;
   naicsCode: string;
   setAside: SetAsideType;
+  contractorRole: ContractorRole;
+  primeContractorName?: string;
   contractType: string; // FFP, T&M, CPFF, Hybrid
   captureManager: string;
   contractingOfficer: string;

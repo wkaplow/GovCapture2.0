@@ -133,7 +133,9 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
         opp.agency.toLowerCase().includes(q) ||
         opp.subAgency.toLowerCase().includes(q) ||
         opp.captureManager.toLowerCase().includes(q) ||
-        opp.contractVehicle.toLowerCase().includes(q)
+        opp.contractVehicle.toLowerCase().includes(q) ||
+        (opp.contractorRole || 'Prime Contractor').toLowerCase().includes(q) ||
+        (opp.primeContractorName || '').toLowerCase().includes(q)
       );
     });
   }, [opportunities, selectedStage, agencyFilter, searchQuery]);
@@ -399,12 +401,18 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                         <div className="font-semibold text-slate-900 group-hover:text-blue-700 transition-colors leading-snug">
                           {opp.title}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                           <span className="font-mono tabular-nums">{opp.solicitationNumber}</span>
                           <span aria-hidden="true">·</span>
                           <span>NAICS {opp.naicsCode}</span>
                           <span aria-hidden="true">·</span>
                           <span>{opp.setAside}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-slate-700">
+                            {opp.contractorRole === 'Sub-Contractor'
+                              ? `Sub${opp.primeContractorName ? ` (Prime: ${opp.primeContractorName})` : ''}`
+                              : 'Prime'}
+                          </span>
                         </div>
                       </td>
 
@@ -573,6 +581,11 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                             <h3 className="mt-1 text-sm font-semibold text-slate-900 leading-snug">
                               {opp.title}
                             </h3>
+                            <div className="mt-1 text-[11px] text-slate-500 truncate">
+                              {opp.contractorRole === 'Sub-Contractor'
+                                ? `Sub-Contractor · Prime: ${opp.primeContractorName || 'TBD'}`
+                                : 'Prime Contractor'}
+                            </div>
                             <div className="mt-2 flex items-center justify-between text-xs font-mono tabular-nums text-slate-700">
                               <span className="font-semibold">
                                 {formatCompactCurrency(opp.estimatedValue)}
