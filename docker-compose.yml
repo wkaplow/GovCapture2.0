@@ -1,0 +1,32 @@
+services:
+  govcapture:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: govcapture:latest
+    container_name: govcapture
+    init: true
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATA_DIR: /app/data
+      DB_PATH: /app/data/govcapture.db
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - govcapture_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  govcapture_data:
+    name: govcapture_data

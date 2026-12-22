@@ -1,0 +1,6 @@
+# Optional Compose override that binds the SQLite database to a local ./data directory
+# Usage: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  govcapture:
+    volumes:
+      - ./data:/app/data

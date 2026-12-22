@@ -1,0 +1,8 @@
+{
+  "name": " GovCapture 2.0 — GovCon Business Development Pipeline",
+  "description": "Government contracting business development pipeline, capture lifecycle tracker, events calendar, internal activities, and government timeline milestone management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

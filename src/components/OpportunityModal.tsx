@@ -1,0 +1,499 @@
+import React, { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
+import {
+  LIFECYCLE_STAGES,
+  LifecycleStage,
+  Opportunity,
+  SetAsideType,
+} from '../types/govcon';
+import { SafeUser } from '../types/auth';
+import { UserSelect } from './UserSelect';
+
+export interface InitialGovTimeline {
+  rfiDue?: string;
+  industryDay?: string;
+  finalRfpRelease?: string;
+  proposalDue?: string;
+  anticipatedAward?: string;
+}
+
+interface OpportunityModalProps {
+  isOpen: boolean;
+  editingOpportunity?: Opportunity | null;
+  users: SafeUser[];
+  currentUserName?: string;
+  onClose: () => void;
+  onSave: (
+    data: Omit<Opportunity, 'id' | 'updatedAt'>,
+    initialTimeline?: InitialGovTimeline
+  ) => void;
+}
+
+const SET_ASIDE_OPTIONS: SetAsideType[] = [
+  'Full & Open',
+  'Small Business',
+  '8(a)',
+  'SDVOSB',
+  'WOSB',
+  'HUBZone',
+];
+
+export const OpportunityModal: React.FC<OpportunityModalProps> = ({
+  isOpen,
+  editingOpportunity,
+  users,
+  currentUserName,
+  onClose,
+  onSave,
+}) => {
+  const [solicitationNumber, setSolicitationNumber] = useState('');
+  const [title, setTitle] = useState('');
+  const [agency, setAgency] = useState('');
+  const [subAgency, setSubAgency] = useState('');
+  const [stage, setStage] = useState<LifecycleStage>('initial_capture');
+  const [estimatedValue, setEstimatedValue] = useState('25000000');
+  const [pWin, setPWin] = useState('40');
+  const [contractVehicle, setContractVehicle] = useState('Open Market');
+  const [naicsCode, setNaicsCode] = useState('541512');
+  const [setAside, setSetAside] = useState<SetAsideType>('Full & Open');
+  const [contractType, setContractType] = useState('FFP');
+  const [captureManager, setCaptureManager] = useState('');
+  const [contractingOfficer, setContractingOfficer] = useState('');
+  const [incumbent, setIncumbent] = useState('');
+  const [summary, setSummary] = useState('');
+  const [winThemesText, setWinThemesText] = useState('');
+
+  // Optional initial government timeline dates (creation only)
+  const [rfiDue, setRfiDue] = useState('');
+  const [industryDay, setIndustryDay] = useState('');
+  const [finalRfpRelease, setFinalRfpRelease] = useState('');
+  const [proposalDue, setProposalDue] = useState('');
+  const [anticipatedAward, setAnticipatedAward] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    if (editingOpportunity) {
+      setSolicitationNumber(editingOpportunity.solicitationNumber);
+      setTitle(editingOpportunity.title);
+      setAgency(editingOpportunity.agency);
+      setSubAgency(editingOpportunity.subAgency);
+      setStage(editingOpportunity.stage);
+      setEstimatedValue(String(editingOpportunity.estimatedValue));
+      setPWin(String(editingOpportunity.pWin));
+      setContractVehicle(editingOpportunity.contractVehicle);
+      setNaicsCode(editingOpportunity.naicsCode);
+      setSetAside(editingOpportunity.setAside);
+      setContractType(editingOpportunity.contractType);
+      setCaptureManager(editingOpportunity.captureManager);
+      setContractingOfficer(editingOpportunity.contractingOfficer);
+      setIncumbent(editingOpportunity.incumbent);
+      setSummary(editingOpportunity.summary);
+      setWinThemesText(editingOpportunity.winThemes.join('\n'));
+    } else {
+      setSolicitationNumber('');
+      setTitle('');
+      setAgency('');
+      setSubAgency('');
+      setStage('initial_capture');
+      setEstimatedValue('25000000');
+      setPWin('40');
+      setContractVehicle('Alliant 3');
+      setNaicsCode('541512');
+      setSetAside('Full & Open');
+      setContractType('FFP');
+      const defaultManager =
+        currentUserName ||
+        users.find((u) => u.active)?.name ||
+        'Unassigned';
+      setCaptureManager(defaultManager);
+      setContractingOfficer('');
+      setIncumbent('');
+      setSummary('');
+      setWinThemesText('');
+      setRfiDue('');
+      setIndustryDay('');
+      setFinalRfpRelease('');
+      setProposalDue('');
+      setAnticipatedAward('');
+    }
+  }, [isOpen, editingOpportunity, currentUserName, users]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !agency.trim()) {
+      setError('Opportunity title and agency are required.');
+      return;
+    }
+
+    const numericVal = Math.max(0, Number(estimatedValue.replace(/[^0-9.]/g, '')) || 0);
+    const numericPWin = Math.min(100, Math.max(0, Math.round(Number(pWin) || 0)));
+    const themes = winThemesText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    onSave(
+      {
+        solicitationNumber: solicitationNumber.trim() || 'PRE-SOL-TBD',
+        title: title.trim(),
+        agency: agency.trim(),
+        subAgency: subAgency.trim() || agency.trim(),
+        stage,
+        estimatedValue: numericVal,
+        pWin: numericPWin,
+        contractVehicle: contractVehicle.trim() || 'Open Market',
+        naicsCode: naicsCode.trim() || '541512',
+        setAside,
+        contractType: contractType.trim() || 'FFP',
+        captureManager: captureManager.trim() || 'Unassigned',
+        contractingOfficer: contractingOfficer.trim() || 'TBD',
+        incumbent: incumbent.trim() || 'New Requirement',
+        summary: summary.trim(),
+        winThemes: themes,
+      },
+      editingOpportunity
+        ? undefined
+        : {
+            rfiDue: rfiDue || undefined,
+            industryDay: industryDay || undefined,
+            finalRfpRelease: finalRfpRelease || undefined,
+            proposalDue: proposalDue || undefined,
+            anticipatedAward: anticipatedAward || undefined,
+          }
+    );
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="opp-modal-title"
+    >
+      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
+          <h2 id="opp-modal-title" className="text-lg font-semibold text-slate-900">
+            {editingOpportunity ? 'Edit Opportunity' : 'New Government Opportunity'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100 transition-colors"
+            aria-label="Close modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+          {error && (
+            <div className="px-4 py-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Opportunity Title *
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Enterprise Cloud Security Operations Support"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Solicitation / Notice #
+              </label>
+              <input
+                type="text"
+                value={solicitationNumber}
+                onChange={(e) => setSolicitationNumber(e.target.value)}
+                placeholder="e.g., W52P1J-27-R-0042"
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Agency / Department *
+              </label>
+              <input
+                type="text"
+                required
+                value={agency}
+                onChange={(e) => setAgency(e.target.value)}
+                placeholder="e.g., DoD, DHS, VA, HHS"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Bureau / Sub-Agency
+              </label>
+              <input
+                type="text"
+                value={subAgency}
+                onChange={(e) => setSubAgency(e.target.value)}
+                placeholder="e.g., DISA, CISA, CMS"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Lifecycle Stage
+              </label>
+              <select
+                value={stage}
+                onChange={(e) => setStage(e.target.value as LifecycleStage)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              >
+                {LIFECYCLE_STAGES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.order}. {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Estimated Value (USD)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={100000}
+                value={estimatedValue}
+                onChange={(e) => setEstimatedValue(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Probability of Win (pWin %)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={pWin}
+                onChange={(e) => setPWin(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Set-Aside
+              </label>
+              <select
+                value={setAside}
+                onChange={(e) => setSetAside(e.target.value as SetAsideType)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              >
+                {SET_ASIDE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Contract Vehicle
+              </label>
+              <input
+                type="text"
+                value={contractVehicle}
+                onChange={(e) => setContractVehicle(e.target.value)}
+                placeholder="e.g., Alliant 3, OASIS+, GSA MAS"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                NAICS Code
+              </label>
+              <input
+                type="text"
+                value={naicsCode}
+                onChange={(e) => setNaicsCode(e.target.value)}
+                placeholder="541512"
+                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Contract Type
+              </label>
+              <input
+                type="text"
+                value={contractType}
+                onChange={(e) => setContractType(e.target.value)}
+                placeholder="FFP, T&M, CPFF, Hybrid"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Capture Manager
+              </label>
+              <UserSelect
+                users={users}
+                value={captureManager}
+                onChange={setCaptureManager}
+                ariaLabel="Capture Manager"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Contracting Officer
+              </label>
+              <input
+                type="text"
+                value={contractingOfficer}
+                onChange={(e) => setContractingOfficer(e.target.value)}
+                placeholder="Name / Office"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Incumbent Contractor
+              </label>
+              <input
+                type="text"
+                value={incumbent}
+                onChange={(e) => setIncumbent(e.target.value)}
+                placeholder="Incumbent or New Requirement"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+          </div>
+
+          {!editingOpportunity && (
+            <div className="pt-4 border-t border-slate-200">
+              <h3 className="text-sm font-semibold text-slate-900 mb-1">
+                Government-Provided Timeline Dates (Optional)
+              </h3>
+              <p className="text-xs text-slate-500 mb-3">
+                Enter known SAM.gov or forecast dates to automatically populate milestones and calendar events.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">RFI Due</label>
+                  <input
+                    type="date"
+                    value={rfiDue}
+                    onChange={(e) => setRfiDue(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Industry Day</label>
+                  <input
+                    type="date"
+                    value={industryDay}
+                    onChange={(e) => setIndustryDay(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Final RFP</label>
+                  <input
+                    type="date"
+                    value={finalRfpRelease}
+                    onChange={(e) => setFinalRfpRelease(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Proposal Due</label>
+                  <input
+                    type="date"
+                    value={proposalDue}
+                    onChange={(e) => setProposalDue(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Est. Award</label>
+                  <input
+                    type="date"
+                    value={anticipatedAward}
+                    onChange={(e) => setAnticipatedAward(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-md focus:outline-none focus:border-blue-700"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-200">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Requirement Summary
+              </label>
+              <textarea
+                rows={3}
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder="Scope, technical environment, and acquisition posture..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Win Themes (one per line)
+              </label>
+              <textarea
+                rows={3}
+                value={winThemesText}
+                onChange={(e) => setWinThemesText(e.target.value)}
+                placeholder="Differentiator 1&#10;Differentiator 2"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              {editingOpportunity ? 'Save Changes' : 'Create Opportunity'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
