@@ -31,6 +31,9 @@ export interface OpportunityRecord {
   subAgency: string;
   stage: string;
   estimatedValue: number;
+  estimatedValuePerYear: number;
+  baseYears: number;
+  optionYears: number;
   pWin: number;
   contractVehicle: string;
   naicsCode: string;
@@ -152,6 +155,7 @@ const VALID_SET_ASIDES = new Set([
   'SDVOSB',
   'WOSB',
   'HUBZone',
+  'ECP',
 ]);
 
 function asString(val: unknown, fallback = '', maxLen = 2000): string {
@@ -200,6 +204,26 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
           .slice(0, 50)
       : [];
 
+    const hasPerYear = o.estimatedValuePerYear !== undefined && o.estimatedValuePerYear !== null;
+    const baseYears = Math.min(
+      100,
+      Math.max(0, asFiniteNumber(o.baseYears, 1))
+    );
+    const optionYears = Math.min(
+      100,
+      Math.max(0, asFiniteNumber(o.optionYears, 0))
+    );
+    const totalYears = baseYears + optionYears;
+    const rawEstimatedTotal = Math.max(0, asFiniteNumber(o.estimatedValue, 0));
+    const estimatedValuePerYear = hasPerYear
+      ? Math.max(0, asFiniteNumber(o.estimatedValuePerYear, 0))
+      : totalYears > 0
+        ? rawEstimatedTotal / totalYears
+        : rawEstimatedTotal;
+    const estimatedValue = hasPerYear
+      ? estimatedValuePerYear * totalYears
+      : rawEstimatedTotal;
+
     opportunities.push({
       id,
       solicitationNumber: asString(o.solicitationNumber, '', 120),
@@ -207,7 +231,10 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
       agency: asString(o.agency, '', 150),
       subAgency: asString(o.subAgency, '', 150),
       stage: VALID_STAGES.has(stage) ? stage : 'initial_capture',
-      estimatedValue: Math.max(0, asFiniteNumber(o.estimatedValue, 0)),
+      estimatedValue,
+      estimatedValuePerYear,
+      baseYears,
+      optionYears,
       pWin: Math.min(100, Math.max(0, asFiniteNumber(o.pWin, 0))),
       contractVehicle: asString(o.contractVehicle, '', 150),
       naicsCode: asString(o.naicsCode, '', 64),
@@ -381,6 +408,9 @@ export class GovCaptureDatabase {
         sub_agency TEXT NOT NULL,
         stage TEXT NOT NULL,
         estimated_value REAL NOT NULL DEFAULT 0,
+        estimated_value_per_year REAL NOT NULL DEFAULT 0,
+        base_years REAL NOT NULL DEFAULT 1,
+        option_years REAL NOT NULL DEFAULT 0,
         p_win REAL NOT NULL DEFAULT 0,
         contract_vehicle TEXT NOT NULL,
         naics_code TEXT NOT NULL,
@@ -454,6 +484,22 @@ export class GovCaptureDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_pipeline_history_status_id ON pipeline_history(status, id);
     `);
+
+    // Migrate existing SQLite databases to include annual value & base/option year columns
+    const oppColumns = this.db
+      .prepare('PRAGMA table_info(opportunities)')
+      .all() as { name: string }[];
+    const colNames = new Set(oppColumns.map((c) => c.name));
+    if (!colNames.has('estimated_value_per_year')) {
+      this.db.exec('ALTER TABLE opportunities ADD COLUMN estimated_value_per_year REAL NOT NULL DEFAULT 0');
+      this.db.exec('UPDATE opportunities SET estimated_value_per_year = estimated_value WHERE estimated_value_per_year = 0');
+    }
+    if (!colNames.has('base_years')) {
+      this.db.exec('ALTER TABLE opportunities ADD COLUMN base_years REAL NOT NULL DEFAULT 1');
+    }
+    if (!colNames.has('option_years')) {
+      this.db.exec('ALTER TABLE opportunities ADD COLUMN option_years REAL NOT NULL DEFAULT 0');
+    }
   }
 
   private runInTransaction<T>(fn: () => T): T {
@@ -706,6 +752,17 @@ export class GovCaptureDatabase {
       } catch {
         winThemes = [];
       }
+      const baseYears = Number(r.base_years ?? 1);
+      const optionYears = Number(r.option_years ?? 0);
+      const estimatedValue = Number(r.estimated_value ?? 0);
+      const storedPerYear = Number(r.estimated_value_per_year ?? 0);
+      const estimatedValuePerYear =
+        storedPerYear > 0 || estimatedValue === 0
+          ? storedPerYear
+          : baseYears + optionYears > 0
+            ? estimatedValue / (baseYears + optionYears)
+            : estimatedValue;
+
       return {
         id: String(r.id),
         solicitationNumber: String(r.solicitation_number),
@@ -713,7 +770,10 @@ export class GovCaptureDatabase {
         agency: String(r.agency),
         subAgency: String(r.sub_agency),
         stage: String(r.stage),
-        estimatedValue: Number(r.estimated_value),
+        estimatedValue,
+        estimatedValuePerYear,
+        baseYears,
+        optionYears,
         pWin: Number(r.p_win),
         contractVehicle: String(r.contract_vehicle),
         naicsCode: String(r.naics_code),
@@ -821,10 +881,11 @@ export class GovCaptureDatabase {
     const insertOpp = this.db.prepare(`
       INSERT INTO opportunities (
         id, sort_order, solicitation_number, title, agency, sub_agency, stage,
-        estimated_value, p_win, contract_vehicle, naics_code, set_aside,
+        estimated_value, estimated_value_per_year, base_years, option_years,
+        p_win, contract_vehicle, naics_code, set_aside,
         contract_type, capture_manager, contracting_officer, incumbent,
         summary, win_themes_json, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     snapshot.opportunities.forEach((opp, idx) => {
@@ -837,6 +898,9 @@ export class GovCaptureDatabase {
         opp.subAgency,
         opp.stage,
         opp.estimatedValue,
+        opp.estimatedValuePerYear,
+        opp.baseYears,
+        opp.optionYears,
         opp.pWin,
         opp.contractVehicle,
         opp.naicsCode,

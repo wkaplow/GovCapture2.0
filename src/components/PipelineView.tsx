@@ -443,8 +443,13 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3.5 px-3 text-right font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
-                        {formatCompactCurrency(opp.estimatedValue)}
+                      <td className="py-3.5 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                        <div className="font-medium text-slate-900">
+                          {formatCompactCurrency(opp.estimatedValue)}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatCompactCurrency(opp.estimatedValuePerYear ?? opp.estimatedValue)}/yr · {(opp.baseYears ?? 1) + (opp.optionYears ?? 0)}y
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">

@@ -107,7 +107,8 @@ export type SetAsideType =
   | '8(a)'
   | 'SDVOSB'
   | 'WOSB'
-  | 'HUBZone';
+  | 'HUBZone'
+  | 'ECP';
 
 export type MilestoneType =
   | 'rfi_release'
@@ -198,7 +199,10 @@ export interface Opportunity {
   agency: string;
   subAgency: string;
   stage: LifecycleStage;
-  estimatedValue: number; // USD total ceiling
+  estimatedValue: number; // Calculated USD total value = estimatedValuePerYear * (baseYears + optionYears)
+  estimatedValuePerYear: number; // USD per year
+  baseYears: number; // Base period years
+  optionYears: number; // Option period years
   pWin: number; // 0-100
   contractVehicle: string;
   naicsCode: string;

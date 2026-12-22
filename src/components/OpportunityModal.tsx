@@ -8,6 +8,7 @@ import {
 } from '../types/govcon';
 import { SafeUser } from '../types/auth';
 import { UserSelect } from './UserSelect';
+import { formatCurrency } from '../utils/dateUtils';
 
 export interface InitialGovTimeline {
   rfiDue?: string;
@@ -36,6 +37,7 @@ const SET_ASIDE_OPTIONS: SetAsideType[] = [
   'SDVOSB',
   'WOSB',
   'HUBZone',
+  'ECP',
 ];
 
 export const OpportunityModal: React.FC<OpportunityModalProps> = ({
@@ -46,12 +48,14 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [solicitationNumber, setSolicitationNumber] = useState('');
+  const [solicitationNumber, setSolicitationNumber] = useState('TBR');
   const [title, setTitle] = useState('');
   const [agency, setAgency] = useState('');
   const [subAgency, setSubAgency] = useState('');
   const [stage, setStage] = useState<LifecycleStage>('initial_capture');
-  const [estimatedValue, setEstimatedValue] = useState('25000000');
+  const [estimatedValuePerYear, setEstimatedValuePerYear] = useState('5000000');
+  const [baseYears, setBaseYears] = useState('1');
+  const [optionYears, setOptionYears] = useState('4');
   const [pWin, setPWin] = useState('40');
   const [contractVehicle, setContractVehicle] = useState('Open Market');
   const [naicsCode, setNaicsCode] = useState('541512');
@@ -80,7 +84,18 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setAgency(editingOpportunity.agency);
       setSubAgency(editingOpportunity.subAgency);
       setStage(editingOpportunity.stage);
-      setEstimatedValue(String(editingOpportunity.estimatedValue));
+      const existingBase = editingOpportunity.baseYears ?? 1;
+      const existingOption = editingOpportunity.optionYears ?? 0;
+      const existingTotalYears = existingBase + existingOption;
+      const existingPerYear =
+        editingOpportunity.estimatedValuePerYear !== undefined
+          ? editingOpportunity.estimatedValuePerYear
+          : existingTotalYears > 0
+            ? editingOpportunity.estimatedValue / existingTotalYears
+            : editingOpportunity.estimatedValue;
+      setEstimatedValuePerYear(String(existingPerYear));
+      setBaseYears(String(existingBase));
+      setOptionYears(String(existingOption));
       setPWin(String(editingOpportunity.pWin));
       setContractVehicle(editingOpportunity.contractVehicle);
       setNaicsCode(editingOpportunity.naicsCode);
@@ -92,12 +107,14 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setSummary(editingOpportunity.summary);
       setWinThemesText(editingOpportunity.winThemes.join('\n'));
     } else {
-      setSolicitationNumber('');
+      setSolicitationNumber('TBR');
       setTitle('');
       setAgency('');
       setSubAgency('');
       setStage('initial_capture');
-      setEstimatedValue('25000000');
+      setEstimatedValuePerYear('5000000');
+      setBaseYears('1');
+      setOptionYears('4');
       setPWin('40');
       setContractVehicle('Alliant 3');
       setNaicsCode('541512');
@@ -122,6 +139,15 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
   if (!isOpen) return null;
 
+  const parsedValuePerYear = Math.max(
+    0,
+    Number(estimatedValuePerYear.replace(/[^0-9.]/g, '')) || 0
+  );
+  const parsedBaseYears = Math.max(0, Number(baseYears) || 0);
+  const parsedOptionYears = Math.max(0, Number(optionYears) || 0);
+  const totalContractYears = parsedBaseYears + parsedOptionYears;
+  const calculatedTotalValue = parsedValuePerYear * totalContractYears;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !agency.trim()) {
@@ -129,7 +155,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       return;
     }
 
-    const numericVal = Math.max(0, Number(estimatedValue.replace(/[^0-9.]/g, '')) || 0);
     const numericPWin = Math.min(100, Math.max(0, Math.round(Number(pWin) || 0)));
     const themes = winThemesText
       .split('\n')
@@ -138,12 +163,15 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
     onSave(
       {
-        solicitationNumber: solicitationNumber.trim() || 'PRE-SOL-TBD',
+        solicitationNumber: solicitationNumber.trim() || 'TBR',
         title: title.trim(),
         agency: agency.trim(),
         subAgency: subAgency.trim() || agency.trim(),
         stage,
-        estimatedValue: numericVal,
+        estimatedValue: calculatedTotalValue,
+        estimatedValuePerYear: parsedValuePerYear,
+        baseYears: parsedBaseYears,
+        optionYears: parsedOptionYears,
         pWin: numericPWin,
         contractVehicle: contractVehicle.trim() || 'Open Market',
         naicsCode: naicsCode.trim() || '541512',
@@ -271,16 +299,60 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Estimated Value (USD)
+                Estimated Value Per Year (USD)
               </label>
               <input
                 type="number"
                 min={0}
                 step={100000}
-                value={estimatedValue}
-                onChange={(e) => setEstimatedValue(e.target.value)}
+                value={estimatedValuePerYear}
+                onChange={(e) => setEstimatedValuePerYear(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Base Years
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                step={0.5}
+                value={baseYears}
+                onChange={(e) => setBaseYears(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Option Years
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                step={0.5}
+                value={optionYears}
+                onChange={(e) => setOptionYears(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              />
+            </div>
+
+            <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-50 border border-slate-200 rounded-md">
+              <div>
+                <div className="text-xs font-semibold text-slate-700">
+                  Calculated Total Value
+                </div>
+                <div className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
+                  {formatCurrency(parsedValuePerYear)} / yr × ({parsedBaseYears} Base + {parsedOptionYears} Option = {totalContractYears} {totalContractYears === 1 ? 'yr' : 'yrs'})
+                </div>
+              </div>
+              <div className="text-lg font-mono tabular-nums font-bold text-blue-700">
+                {formatCurrency(calculatedTotalValue)}
+              </div>
             </div>
 
             <div>

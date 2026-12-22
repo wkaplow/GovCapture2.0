@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Pencil,
   Square,
@@ -24,6 +26,7 @@ import {
   formatShortDate,
   getTodayISO,
   parseISODate,
+  toISODate,
 } from '../utils/dateUtils';
 
 interface TimelineWaterfallViewProps {
@@ -37,7 +40,7 @@ interface TimelineWaterfallViewProps {
   canEdit?: boolean;
 }
 
-type HorizonMode = '60d' | '90d' | 'fit';
+type HorizonMode = '7d' | '30d' | '60d' | '90d' | 'fit';
 type SortMode = 'waterfall' | 'next_deadline' | 'stage' | 'value';
 
 interface WaterfallRow {
@@ -72,6 +75,7 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
   const todayISO = getTodayISO();
 
   const [horizon, setHorizon] = useState<HorizonMode>('90d');
+  const [windowOffsetDays, setWindowOffsetDays] = useState<number>(0);
   const [sortBy, setSortBy] = useState<SortMode>('waterfall');
   const [stageFilter, setStageFilter] = useState<LifecycleStage | 'all'>('all');
   const [agencyFilter, setAgencyFilter] = useState<string>('all');
@@ -138,16 +142,38 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
   }, [opportunities, milestones, activities, stageFilter, agencyFilter, showActivities, sortBy, todayISO]);
 
   // Compute global timeline window [windowStart, windowEnd]
-  const { windowStart, windowEnd, totalDays } = useMemo(() => {
+  const { windowStart, windowEnd, displayEnd, totalDays } = useMemo(() => {
+    const anchorISO = addDays(todayISO, windowOffsetDays);
+
+    if (horizon === '7d') {
+      const anchorDate = parseISODate(anchorISO);
+      const weekStartDate = new Date(
+        anchorDate.getFullYear(),
+        anchorDate.getMonth(),
+        anchorDate.getDate() - anchorDate.getDay()
+      );
+      const start = toISODate(weekStartDate);
+      return {
+        windowStart: start,
+        windowEnd: addDays(start, 7),
+        displayEnd: addDays(start, 6),
+        totalDays: 7,
+      };
+    }
+    if (horizon === '30d') {
+      const start = addDays(anchorISO, -5);
+      const end = addDays(anchorISO, 25);
+      return { windowStart: start, windowEnd: end, displayEnd: end, totalDays: 30 };
+    }
     if (horizon === '60d') {
-      const start = addDays(todayISO, -15);
-      const end = addDays(todayISO, 45);
-      return { windowStart: start, windowEnd: end, totalDays: 60 };
+      const start = addDays(anchorISO, -15);
+      const end = addDays(anchorISO, 45);
+      return { windowStart: start, windowEnd: end, displayEnd: end, totalDays: 60 };
     }
     if (horizon === '90d') {
-      const start = addDays(todayISO, -25);
-      const end = addDays(todayISO, 65);
-      return { windowStart: start, windowEnd: end, totalDays: 90 };
+      const start = addDays(anchorISO, -25);
+      const end = addDays(anchorISO, 65);
+      return { windowStart: start, windowEnd: end, displayEnd: end, totalDays: 90 };
     }
 
     // 'fit' mode: encompass all milestone & activity dates with padding
@@ -159,24 +185,49 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
     const minDate = addDays(dates[0], -7);
     const maxDate = addDays(dates[dates.length - 1], 10);
     const span = Math.max(30, daysBetween(minDate, maxDate));
-    return { windowStart: minDate, windowEnd: maxDate, totalDays: span };
-  }, [horizon, rows, todayISO]);
+    return { windowStart: minDate, windowEnd: maxDate, displayEnd: maxDate, totalDays: span };
+  }, [horizon, windowOffsetDays, rows, todayISO]);
+
+  const handleChangeHorizon = (next: HorizonMode) => {
+    setHorizon(next);
+    setWindowOffsetDays(0);
+  };
+
+  const shiftStepDays = horizon === '7d' ? 7 : horizon === '30d' ? 30 : 30;
 
   const getPositionPct = (iso: string): number => {
     const offset = daysBetween(windowStart, iso);
+    if (horizon === '7d') {
+      return ((offset + 0.5) / totalDays) * 100;
+    }
     return (offset / totalDays) * 100;
+  };
+
+  const getSpanBoundsPct = (startISO: string, endISO: string): { startPct: number; endPct: number } => {
+    const startOffset = daysBetween(windowStart, startISO);
+    const endOffset = daysBetween(windowStart, endISO);
+    if (horizon === '7d') {
+      return {
+        startPct: (startOffset / totalDays) * 100,
+        endPct: ((endOffset + 1) / totalDays) * 100,
+      };
+    }
+    return {
+      startPct: (startOffset / totalDays) * 100,
+      endPct: (endOffset / totalDays) * 100,
+    };
   };
 
   const todayPct = getPositionPct(todayISO);
 
-  // Build month segments and weekly gridlines for the header
+  // Build month segments and adaptive date gridlines for the header
   const { monthSegments, gridTicks } = useMemo(() => {
     const segments: { label: string; leftPct: number; widthPct: number }[] = [];
     const startD = parseISODate(windowStart);
     const endD = parseISODate(windowEnd);
 
     let cursor = new Date(startD.getFullYear(), startD.getMonth(), 1);
-    while (cursor <= endD) {
+    while (cursor < endD || (horizon !== '7d' && cursor <= endD)) {
       const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
       const nextMonthStart = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
 
@@ -196,20 +247,32 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
       cursor = nextMonthStart;
     }
 
-    // Weekly / bi-weekly ticks
-    const stepDays = totalDays <= 70 ? 7 : 14;
     const ticks: { iso: string; label: string; leftPct: number }[] = [];
-    for (let d = 0; d <= totalDays; d += stepDays) {
-      const iso = addDays(windowStart, d);
-      ticks.push({
-        iso,
-        label: formatCompactDate(iso),
-        leftPct: (d / totalDays) * 100,
-      });
+    if (horizon === '7d') {
+      for (let d = 0; d < 7; d++) {
+        const iso = addDays(windowStart, d);
+        const dt = parseISODate(iso);
+        const dayLabel = dt.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+        ticks.push({
+          iso,
+          label: dayLabel,
+          leftPct: (d / 7) * 100,
+        });
+      }
+    } else {
+      const stepDays = totalDays <= 35 ? 5 : totalDays <= 70 ? 7 : 14;
+      for (let d = 0; d <= totalDays; d += stepDays) {
+        const iso = addDays(windowStart, d);
+        ticks.push({
+          iso,
+          label: formatCompactDate(iso),
+          leftPct: (d / totalDays) * 100,
+        });
+      }
     }
 
     return { monthSegments: segments, gridTicks: ticks };
-  }, [windowStart, windowEnd, totalDays]);
+  }, [windowStart, windowEnd, totalDays, horizon]);
 
   const getMilestoneMarkerClasses = (ms: GovMilestone): string => {
     if (ms.completed) {
@@ -247,7 +310,7 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
             Showing {rows.length} {rows.length === 1 ? 'pursuit' : 'pursuits'} across{' '}
-            {formatShortDate(windowStart)} — {formatShortDate(windowEnd)}
+            {formatShortDate(windowStart)} — {formatShortDate(displayEnd)}
           </p>
         </div>
 
@@ -256,6 +319,8 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
             {(
               [
+                ['7d', 'Week'],
+                ['30d', '30 Days'],
                 ['60d', '60 Days'],
                 ['90d', '90 Days'],
                 ['fit', 'Full Span'],
@@ -264,7 +329,7 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
               <button
                 key={val}
                 type="button"
-                onClick={() => setHorizon(val)}
+                onClick={() => handleChangeHorizon(val)}
                 className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
                   horizon === val
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -275,6 +340,37 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
               </button>
             ))}
           </div>
+
+          {horizon !== 'fit' && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setWindowOffsetDays((d) => d - shiftStepDays)}
+                className="p-1.5 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md hover:bg-slate-50"
+                aria-label="Previous period"
+                title={`Back ${shiftStepDays} days`}
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWindowOffsetDays(0)}
+                disabled={windowOffsetDays === 0}
+                className="px-2 py-1 text-xs font-medium text-slate-700 border border-slate-200 rounded-md hover:bg-slate-50 disabled:text-slate-400 disabled:hover:bg-white whitespace-nowrap"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setWindowOffsetDays((d) => d + shiftStepDays)}
+                className="p-1.5 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md hover:bg-slate-50"
+                aria-label="Next period"
+                title={`Forward ${shiftStepDays} days`}
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           <select
             value={sortBy}
@@ -422,8 +518,10 @@ export const TimelineWaterfallView: React.FC<TimelineWaterfallViewProps> = ({
                   const { opportunity, milestones: rowMs, activities: rowActs } = row;
                   const stageDef = STAGE_MAP[opportunity.stage];
 
-                  const rawStartPct = getPositionPct(row.spanStart);
-                  const rawEndPct = getPositionPct(row.spanEnd);
+                  const { startPct: rawStartPct, endPct: rawEndPct } = getSpanBoundsPct(
+                    row.spanStart,
+                    row.spanEnd
+                  );
                   const clampedStartPct = Math.max(0, Math.min(100, rawStartPct));
                   const clampedEndPct = Math.max(0, Math.min(100, rawEndPct));
                   const hasVisibleSpan = rawEndPct >= 0 && rawStartPct <= 100;

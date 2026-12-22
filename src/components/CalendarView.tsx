@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Calendar as CalendarIcon,
+  CalendarRange,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  LayoutGrid,
   List,
   Pencil,
   Plus,
@@ -22,7 +24,9 @@ import {
   STAGE_MAP,
 } from '../types/govcon';
 import {
+  addDays,
   diffDaysFromToday,
+  formatCompactDate,
   formatCountdownLabel,
   formatMonthYear,
   formatShortDate,
@@ -66,7 +70,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const todayISO = getTodayISO();
   const todayDate = parseISODate(todayISO);
 
-  const [viewMode, setViewMode] = useState<'month' | 'agenda'>('month');
+  const [viewMode, setViewMode] = useState<'week' | 'month' | 'quarter' | 'agenda'>('month');
   const [cursorYear, setCursorYear] = useState(todayDate.getFullYear());
   const [cursorMonth, setCursorMonth] = useState(todayDate.getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(todayISO);
@@ -158,7 +162,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return map;
   }, [filteredEvents]);
 
-  // Build 42-cell (6-week) calendar grid
+  // Build 42-cell (6-week) calendar grid for Month view
   const calendarDays = useMemo(() => {
     const firstOfMonth = new Date(cursorYear, cursorMonth, 1);
     const startOffset = firstOfMonth.getDay();
@@ -176,23 +180,105 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     return cells;
   }, [cursorYear, cursorMonth]);
 
+  // Build 7-day week array (Sun–Sat) anchored on selectedDate for Week view
+  const weekDays = useMemo(() => {
+    const anchor = parseISODate(selectedDate);
+    const sunday = new Date(
+      anchor.getFullYear(),
+      anchor.getMonth(),
+      anchor.getDate() - anchor.getDay()
+    );
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i);
+      return {
+        iso: toISODate(d),
+        weekday: WEEKDAYS[i],
+        dayNum: d.getDate(),
+        monthShort: d.toLocaleDateString('en-US', { month: 'short' }),
+      };
+    });
+  }, [selectedDate]);
+
+  // Build 3-month Quarter structure anchored on cursorYear / cursorMonth
+  const quarterInfo = useMemo(() => {
+    const quarterIndex = Math.floor(cursorMonth / 3); // 0..3
+    const startMonth = quarterIndex * 3;
+    const months = [startMonth, startMonth + 1, startMonth + 2].map((monthIdx) => {
+      const firstOfMonth = new Date(cursorYear, monthIdx, 1);
+      const startOffset = firstOfMonth.getDay();
+      const daysInMonth = new Date(cursorYear, monthIdx + 1, 0).getDate();
+      const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+      const gridStart = new Date(cursorYear, monthIdx, 1 - startOffset);
+
+      const cells: { iso: string; dayNum: number; inMonth: boolean }[] = [];
+      for (let i = 0; i < totalCells; i++) {
+        const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
+        cells.push({
+          iso: toISODate(d),
+          dayNum: d.getDate(),
+          inMonth: d.getMonth() === monthIdx,
+        });
+      }
+
+      const monthPrefix = `${cursorYear}-${String(monthIdx + 1).padStart(2, '0')}-`;
+      const monthEvents = filteredEvents.filter((ev) => ev.date.startsWith(monthPrefix));
+
+      return {
+        year: cursorYear,
+        monthIndex: monthIdx,
+        label: new Date(cursorYear, monthIdx, 1).toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        }),
+        shortName: new Date(cursorYear, monthIdx, 1).toLocaleDateString('en-US', {
+          month: 'short',
+        }),
+        cells,
+        events: monthEvents,
+      };
+    });
+
+    return {
+      quarterNumber: quarterIndex + 1,
+      label: `Q${quarterIndex + 1} ${cursorYear} (${months[0].shortName} – ${months[2].shortName})`,
+      months,
+      totalEvents: months.reduce((sum, m) => sum + m.events.length, 0),
+    };
+  }, [cursorYear, cursorMonth, filteredEvents]);
+
   const selectedDayEvents = eventsByDate.get(selectedDate) || [];
 
-  const goToPrevMonth = () => {
-    if (cursorMonth === 0) {
-      setCursorMonth(11);
-      setCursorYear((y) => y - 1);
+  const shiftMonth = (delta: number) => {
+    const next = new Date(cursorYear, cursorMonth + delta, 1);
+    setCursorYear(next.getFullYear());
+    setCursorMonth(next.getMonth());
+  };
+
+  const shiftWeek = (deltaWeeks: number) => {
+    const nextISO = addDays(selectedDate, deltaWeeks * 7);
+    const nextDate = parseISODate(nextISO);
+    setSelectedDate(nextISO);
+    setCursorYear(nextDate.getFullYear());
+    setCursorMonth(nextDate.getMonth());
+  };
+
+  const goToPrev = () => {
+    if (viewMode === 'week') {
+      shiftWeek(-1);
+    } else if (viewMode === 'quarter') {
+      shiftMonth(-3);
     } else {
-      setCursorMonth((m) => m - 1);
+      shiftMonth(-1);
     }
   };
 
-  const goToNextMonth = () => {
-    if (cursorMonth === 11) {
-      setCursorMonth(0);
-      setCursorYear((y) => y + 1);
+  const goToNext = () => {
+    if (viewMode === 'week') {
+      shiftWeek(1);
+    } else if (viewMode === 'quarter') {
+      shiftMonth(3);
     } else {
-      setCursorMonth((m) => m + 1);
+      shiftMonth(1);
     }
   };
 
@@ -200,6 +286,29 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setCursorYear(todayDate.getFullYear());
     setCursorMonth(todayDate.getMonth());
     setSelectedDate(todayISO);
+  };
+
+  const handleSelectDay = (iso: string) => {
+    setSelectedDate(iso);
+    const dt = parseISODate(iso);
+    setCursorYear(dt.getFullYear());
+    setCursorMonth(dt.getMonth());
+  };
+
+  const getEventDotColor = (ev: CalendarEventItem): string => {
+    if (ev.completed) return 'bg-slate-300';
+    if (ev.stage === 'protest' || ev.milestoneType === 'protest_deadline') return 'bg-red-600';
+    if (ev.kind === 'gov_milestone') {
+      if (
+        ev.milestoneType === 'proposal_due' ||
+        ev.milestoneType === 'rfi_due' ||
+        ev.milestoneType === 'qa_deadline'
+      ) {
+        return 'bg-amber-600';
+      }
+      return 'bg-blue-700';
+    }
+    return 'bg-slate-600';
   };
 
   const handleQuickAdd = (e: React.FormEvent) => {
@@ -278,13 +387,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       {/* Calendar Toolbar */}
       <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          {viewMode === 'month' && (
+          {viewMode !== 'agenda' && (
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={goToPrevMonth}
+                onClick={goToPrev}
                 className="p-2 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md hover:bg-slate-50"
-                aria-label="Previous month"
+                aria-label={
+                  viewMode === 'week'
+                    ? 'Previous week'
+                    : viewMode === 'quarter'
+                      ? 'Previous quarter'
+                      : 'Previous month'
+                }
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -297,14 +412,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={goToNextMonth}
+                onClick={goToNext}
                 className="p-2 text-slate-600 hover:text-slate-900 border border-slate-200 rounded-md hover:bg-slate-50"
-                aria-label="Next month"
+                aria-label={
+                  viewMode === 'week'
+                    ? 'Next week'
+                    : viewMode === 'quarter'
+                      ? 'Next quarter'
+                      : 'Next month'
+                }
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
-              <h2 className="ml-2 text-base font-semibold text-slate-900 min-w-[160px]">
-                {formatMonthYear(cursorYear, cursorMonth)}
+              <h2 className="ml-2 text-base font-semibold text-slate-900 min-w-[170px]">
+                {viewMode === 'week'
+                  ? `${formatCompactDate(weekDays[0].iso)} – ${formatShortDate(weekDays[6].iso)}`
+                  : viewMode === 'quarter'
+                    ? quarterInfo.label
+                    : formatMonthYear(cursorYear, cursorMonth)}
               </h2>
             </div>
           )}
@@ -368,6 +493,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
             <button
               type="button"
+              onClick={() => setViewMode('week')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                viewMode === 'week'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              Week
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode('month')}
               className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                 viewMode === 'month'
@@ -377,6 +514,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             >
               <CalendarIcon className="w-3.5 h-3.5" />
               Month
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('quarter')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                viewMode === 'quarter'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Quarter
             </button>
             <button
               type="button"
@@ -414,81 +563,282 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </span>
       </div>
 
-      {viewMode === 'month' ? (
+      {viewMode !== 'agenda' ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Month Calendar Grid */}
-          <div className="xl:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-              {WEEKDAYS.map((day) => (
+          {/* Left Calendar Surface (Week, Month, or Quarter) */}
+          {viewMode === 'week' ? (
+            <div className="xl:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="grid grid-cols-1 sm:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                {weekDays.map((day) => {
+                  const dayEvents = eventsByDate.get(day.iso) || [];
+                  const isToday = day.iso === todayISO;
+                  const isSelected = day.iso === selectedDate;
+
+                  return (
+                    <div
+                      key={day.iso}
+                      onClick={() => handleSelectDay(day.iso)}
+                      className={`min-h-[140px] sm:min-h-[460px] flex flex-col cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-blue-50/35 ring-1 ring-inset ring-blue-700'
+                          : 'bg-white hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <div
+                        className={`px-2.5 py-2.5 border-b border-slate-200 flex items-center justify-between ${
+                          isSelected ? 'bg-blue-50/60' : 'bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-slate-600">
+                            {day.weekday}
+                          </span>
+                          <span
+                            className={`text-xs font-mono tabular-nums ${
+                              isToday
+                                ? 'font-bold text-white bg-blue-700 px-1.5 py-0.5 rounded-xs'
+                                : 'font-semibold text-slate-900'
+                            }`}
+                          >
+                            {day.monthShort} {day.dayNum}
+                          </span>
+                        </div>
+                        {dayEvents.length > 0 && (
+                          <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                            {dayEvents.length}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-2 space-y-1.5 flex-1">
+                        {dayEvents.length === 0 ? (
+                          <div className="text-[11px] text-slate-400 italic py-2 text-center">
+                            No events
+                          </div>
+                        ) : (
+                          dayEvents.map((ev) => (
+                            <div
+                              key={ev.id}
+                              title={`${ev.agency} · ${ev.title}`}
+                              className={`p-1.5 text-[11px] leading-snug rounded-xs border ${getEventChipStyle(
+                                ev
+                              )}`}
+                            >
+                              <div className="font-medium line-clamp-2">
+                                {ev.kind === 'gov_milestone' ? `[Gov] ${ev.title}` : ev.title}
+                              </div>
+                              <div className="text-[10px] opacity-75 truncate mt-0.5 font-mono">
+                                {ev.agency}
+                                {ev.time ? ` · ${ev.time}` : ''}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : viewMode === 'quarter' ? (
+            <div className="xl:col-span-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+              {quarterInfo.months.map((m) => (
                 <div
-                  key={day}
-                  className="py-2.5 px-2 text-center text-xs font-semibold text-slate-600"
+                  key={m.monthIndex}
+                  className="bg-white border border-slate-200 rounded-lg overflow-hidden flex flex-col"
                 >
-                  {day}
+                  <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCursorYear(m.year);
+                        setCursorMonth(m.monthIndex);
+                        setViewMode('month');
+                      }}
+                      className="text-xs font-semibold text-slate-900 hover:text-blue-700 transition-colors"
+                      title={`Open ${m.label} in Month view`}
+                    >
+                      {m.label}
+                    </button>
+                    <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {m.events.length} {m.events.length === 1 ? 'evt' : 'evts'}
+                    </span>
+                  </div>
+
+                  {/* Mini Month Grid */}
+                  <div className="p-2.5 border-b border-slate-200">
+                    <div className="grid grid-cols-7 mb-1">
+                      {WEEKDAYS.map((wd) => (
+                        <div
+                          key={wd}
+                          className="text-center text-[10px] font-semibold text-slate-400 py-0.5"
+                        >
+                          {wd.slice(0, 1)}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-y-0.5">
+                      {m.cells.map((cell) => {
+                        const dayEvents = eventsByDate.get(cell.iso) || [];
+                        const isToday = cell.iso === todayISO;
+                        const isSelected = cell.iso === selectedDate;
+                        return (
+                          <button
+                            key={cell.iso}
+                            type="button"
+                            onClick={() => handleSelectDay(cell.iso)}
+                            className={`h-8 flex flex-col items-center justify-center rounded-xs text-[11px] font-mono tabular-nums transition-colors ${
+                              isSelected
+                                ? 'bg-blue-50 text-blue-900 ring-1 ring-inset ring-blue-700 font-semibold'
+                                : isToday
+                                  ? 'bg-blue-700 text-white font-bold'
+                                  : cell.inMonth
+                                    ? 'text-slate-800 hover:bg-slate-100'
+                                    : 'text-slate-300 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{cell.dayNum}</span>
+                            {dayEvents.length > 0 && cell.inMonth && (
+                              <span className="flex items-center gap-0.5 mt-0.5">
+                                {dayEvents.slice(0, 3).map((ev) => (
+                                  <span
+                                    key={ev.id}
+                                    className={`w-1 h-1 rounded-full ${
+                                      isToday && !isSelected ? 'bg-white' : getEventDotColor(ev)
+                                    }`}
+                                  />
+                                ))}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Key Month Events List */}
+                  <div className="p-2.5 space-y-1.5 flex-1">
+                    {m.events.length === 0 ? (
+                      <div className="text-[11px] text-slate-400 text-center py-3">
+                        No scheduled events
+                      </div>
+                    ) : (
+                      <>
+                        {m.events.slice(0, 4).map((ev) => (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => handleSelectDay(ev.date)}
+                            className={`w-full text-left px-2 py-1 text-[11px] leading-tight rounded-xs border transition-colors ${getEventChipStyle(
+                              ev
+                            )} ${
+                              ev.date === selectedDate ? 'ring-1 ring-blue-700' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="truncate font-medium">
+                                {ev.kind === 'gov_milestone' ? `[Gov] ${ev.title}` : ev.title}
+                              </span>
+                              <span className="font-mono text-[10px] opacity-75 shrink-0">
+                                {formatCompactDate(ev.date)}
+                              </span>
+                            </div>
+                          </button>
+                        ))}
+                        {m.events.length > 4 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCursorYear(m.year);
+                              setCursorMonth(m.monthIndex);
+                              setViewMode('month');
+                            }}
+                            className="w-full text-left px-1 pt-0.5 text-[11px] font-medium text-blue-700 hover:underline"
+                          >
+                            +{m.events.length - 4} more in {m.shortName}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
-
-            <div className="grid grid-cols-7 divide-x divide-y divide-slate-200 border-slate-200">
-              {calendarDays.map((cell) => {
-                const dayEvents = eventsByDate.get(cell.iso) || [];
-                const isToday = cell.iso === todayISO;
-                const isSelected = cell.iso === selectedDate;
-
-                return (
+          ) : (
+            /* Month Calendar Grid */
+            <div className="xl:col-span-8 bg-white border border-slate-200 rounded-lg overflow-hidden">
+              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+                {WEEKDAYS.map((day) => (
                   <div
-                    key={cell.iso}
-                    onClick={() => setSelectedDate(cell.iso)}
-                    className={`min-h-[112px] p-1.5 cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-blue-50/40 ring-1 ring-inset ring-blue-700'
-                        : cell.inMonth
-                          ? 'bg-white hover:bg-slate-50/80'
-                          : 'bg-slate-50/70 hover:bg-slate-100/60'
-                    }`}
+                    key={day}
+                    className="py-2.5 px-2 text-center text-xs font-semibold text-slate-600"
                   >
-                    <div className="flex items-center justify-between mb-1 px-1">
-                      <span
-                        className={`text-xs font-mono tabular-nums ${
-                          isToday
-                            ? 'font-bold text-white bg-blue-700 px-1.5 py-0.5 rounded-xs'
-                            : cell.inMonth
-                              ? 'font-medium text-slate-800'
-                              : 'text-slate-400'
-                        }`}
-                      >
-                        {cell.dayNum}
-                      </span>
-                      {dayEvents.length > 0 && (
-                        <span className="text-[10px] font-mono tabular-nums text-slate-400">
-                          {dayEvents.length}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      {dayEvents.slice(0, 3).map((ev) => (
-                        <div
-                          key={ev.id}
-                          title={`${ev.agency} · ${ev.title}`}
-                          className={`px-1.5 py-0.5 text-[11px] leading-tight rounded-xs border truncate ${getEventChipStyle(
-                            ev
-                          )}`}
-                        >
-                          {ev.kind === 'gov_milestone' ? `[Gov] ${ev.title}` : ev.title}
-                        </div>
-                      ))}
-                      {dayEvents.length > 3 && (
-                        <div className="px-1 text-[10px] font-medium text-blue-700">
-                          +{dayEvents.length - 3} more
-                        </div>
-                      )}
-                    </div>
+                    {day}
                   </div>
-                );
-              })}
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 divide-x divide-y divide-slate-200 border-slate-200">
+                {calendarDays.map((cell) => {
+                  const dayEvents = eventsByDate.get(cell.iso) || [];
+                  const isToday = cell.iso === todayISO;
+                  const isSelected = cell.iso === selectedDate;
+
+                  return (
+                    <div
+                      key={cell.iso}
+                      onClick={() => handleSelectDay(cell.iso)}
+                      className={`min-h-[112px] p-1.5 cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-blue-50/40 ring-1 ring-inset ring-blue-700'
+                          : cell.inMonth
+                            ? 'bg-white hover:bg-slate-50/80'
+                            : 'bg-slate-50/70 hover:bg-slate-100/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1 px-1">
+                        <span
+                          className={`text-xs font-mono tabular-nums ${
+                            isToday
+                              ? 'font-bold text-white bg-blue-700 px-1.5 py-0.5 rounded-xs'
+                              : cell.inMonth
+                                ? 'font-medium text-slate-800'
+                                : 'text-slate-400'
+                          }`}
+                        >
+                          {cell.dayNum}
+                        </span>
+                        {dayEvents.length > 0 && (
+                          <span className="text-[10px] font-mono tabular-nums text-slate-400">
+                            {dayEvents.length}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        {dayEvents.slice(0, 3).map((ev) => (
+                          <div
+                            key={ev.id}
+                            title={`${ev.agency} · ${ev.title}`}
+                            className={`px-1.5 py-0.5 text-[11px] leading-tight rounded-xs border truncate ${getEventChipStyle(
+                              ev
+                            )}`}
+                          >
+                            {ev.kind === 'gov_milestone' ? `[Gov] ${ev.title}` : ev.title}
+                          </div>
+                        ))}
+                        {dayEvents.length > 3 && (
+                          <div className="px-1 text-[10px] font-medium text-blue-700">
+                            +{dayEvents.length - 3} more
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Right Day Inspector Panel */}
           <div className="xl:col-span-4 bg-white border border-slate-200 rounded-lg overflow-hidden">

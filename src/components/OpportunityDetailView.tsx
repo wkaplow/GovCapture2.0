@@ -324,9 +324,12 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:border-l lg:border-slate-200 lg:pl-6 text-sm content-start">
             <div>
-              <div className="text-xs text-slate-500">Estimated Ceiling</div>
+              <div className="text-xs text-slate-500">Total Value (Ceiling)</div>
               <div className="font-mono tabular-nums font-semibold text-slate-900 mt-0.5">
                 {formatCurrency(opportunity.estimatedValue)}
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+                {formatCurrency(opportunity.estimatedValuePerYear ?? opportunity.estimatedValue)}/yr · {opportunity.baseYears ?? 1} Base + {opportunity.optionYears ?? 0} Opt
               </div>
             </div>
             <div>
