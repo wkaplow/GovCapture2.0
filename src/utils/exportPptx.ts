@@ -25,6 +25,7 @@ import {
   PPTX_FONT,
   truncateText,
 } from './pptxWaterfallAndCalendar';
+import { buildForecastSlide } from './pptxForecast';
 
 import { TENICA_LOGO_SRC } from '../components/TenicaLogo';
 
@@ -426,6 +427,19 @@ export async function exportGovConPresentation(
         margin: [0.05, 0.08, 0.05, 0.08],
       });
     }
+  }
+
+  // PIPELINE VALUE FORECAST SLIDE
+  if (options.includeForecast) {
+    pageNum = buildForecastSlide(
+      pptx,
+      opportunities,
+      milestones,
+      activities,
+      options,
+      pageNum,
+      logoDataUri
+    );
   }
 
   // TIMELINE WATERFALL SLIDES

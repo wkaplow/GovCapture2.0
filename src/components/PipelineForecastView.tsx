@@ -23,191 +23,22 @@ import {
   toISODate,
 } from '../utils/dateUtils';
 
+import {
+  AnchoredOpportunity,
+  buildForecastBuckets,
+  ForecastChartMode,
+  ForecastGranularity,
+  getCurrentFiscalYearRange,
+  getDefaultQuarterRange,
+  getNext12MonthsRange,
+  resolveOpportunityAnchor,
+} from '../utils/forecastUtils';
+
 interface PipelineForecastViewProps {
   opportunities: Opportunity[];
   milestones: GovMilestone[];
   activities: CaptureActivity[];
   onSelectOpportunity: (id: string) => void;
-}
-
-type Granularity = 'month' | 'quarter';
-type ChartMode = 'cumulative' | 'period';
-
-interface AnchoredOpportunity {
-  opportunity: Opportunity;
-  anchorDate: string;
-  anchorSource: string;
-  weightedValue: number;
-}
-
-interface TimeBucket {
-  key: string;
-  label: string;
-  shortLabel: string;
-  startISO: string;
-  endISO: string;
-  periodCeiling: number;
-  periodWeighted: number;
-  cumulativeCeiling: number;
-  cumulativeWeighted: number;
-  opportunities: AnchoredOpportunity[];
-}
-
-function getDefaultQuarterRange(): { startDate: string; stopDate: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const currentQuarter = Math.floor(now.getMonth() / 3); // 0..3
-  // Start of previous quarter
-  const start = new Date(year, (currentQuarter - 1) * 3, 1);
-  // Last day of 3 quarters in the future (currentQuarter + 3)
-  const stop = new Date(year, (currentQuarter + 4) * 3, 0);
-  return {
-    startDate: toISODate(start),
-    stopDate: toISODate(stop),
-  };
-}
-
-function getCurrentFiscalYearRange(): { startDate: string; stopDate: string } {
-  // Federal Fiscal Year runs Oct 1 to Sep 30
-  const now = new Date();
-  const fyStartYear = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;
-  return {
-    startDate: `${fyStartYear}-10-01`,
-    stopDate: `${fyStartYear + 1}-09-30`,
-  };
-}
-
-function getNext12MonthsRange(): { startDate: string; stopDate: string } {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const stop = new Date(now.getFullYear(), now.getMonth() + 12, 0);
-  return {
-    startDate: toISODate(start),
-    stopDate: toISODate(stop),
-  };
-}
-
-function resolveOpportunityAnchor(
-  opp: Opportunity,
-  oppMilestones: GovMilestone[],
-  oppActivities: CaptureActivity[]
-): { date: string; source: string } {
-  const awardMs = oppMilestones
-    .filter((m) => m.type === 'anticipated_award' && m.date)
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (awardMs) {
-    return { date: awardMs.date, source: 'Est. Award' };
-  }
-
-  const proposalMs = oppMilestones
-    .filter((m) => m.type === 'proposal_due' && m.date)
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (proposalMs) {
-    return { date: proposalMs.date, source: 'Proposal Due' };
-  }
-
-  const datedMilestones = oppMilestones
-    .filter((m) => Boolean(m.date))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (datedMilestones.length > 0) {
-    return { date: datedMilestones[0].date, source: 'Latest Milestone' };
-  }
-
-  const datedActivities = oppActivities
-    .filter((a) => Boolean(a.dueDate))
-    .sort((a, b) => b.dueDate.localeCompare(a.dueDate));
-  if (datedActivities.length > 0) {
-    return { date: datedActivities[0].dueDate, source: 'Latest Activity' };
-  }
-
-  return { date: opp.updatedAt || getTodayISO(), source: 'Last Updated' };
-}
-
-function buildTimeBuckets(
-  startISO: string,
-  stopISO: string,
-  granularity: Granularity,
-  items: AnchoredOpportunity[]
-): TimeBucket[] {
-  if (!startISO || !stopISO || startISO > stopISO) return [];
-
-  const start = parseISODate(startISO);
-  const stop = parseISODate(stopISO);
-  const buckets: TimeBucket[] = [];
-
-  if (granularity === 'month') {
-    let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
-    let safety = 0;
-    while (cursor <= stop && safety < 240) {
-      safety += 1;
-      const y = cursor.getFullYear();
-      const m = cursor.getMonth();
-      const bStart = toISODate(new Date(y, m, 1));
-      const bEnd = toISODate(new Date(y, m + 1, 0));
-      const shortYear = String(y).slice(2);
-      const monthShort = cursor.toLocaleDateString('en-US', { month: 'short' });
-      buckets.push({
-        key: `${y}-${String(m + 1).padStart(2, '0')}`,
-        label: cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-        shortLabel: `${monthShort} '${shortYear}`,
-        startISO: bStart,
-        endISO: bEnd,
-        periodCeiling: 0,
-        periodWeighted: 0,
-        cumulativeCeiling: 0,
-        cumulativeWeighted: 0,
-        opportunities: [],
-      });
-      cursor = new Date(y, m + 1, 1);
-    }
-  } else {
-    const startQ = Math.floor(start.getMonth() / 3);
-    let cursor = new Date(start.getFullYear(), startQ * 3, 1);
-    let safety = 0;
-    while (cursor <= stop && safety < 80) {
-      safety += 1;
-      const y = cursor.getFullYear();
-      const qIdx = Math.floor(cursor.getMonth() / 3); // 0..3
-      const bStart = toISODate(new Date(y, qIdx * 3, 1));
-      const bEnd = toISODate(new Date(y, (qIdx + 1) * 3, 0));
-      buckets.push({
-        key: `${y}-Q${qIdx + 1}`,
-        label: `Q${qIdx + 1} ${y}`,
-        shortLabel: `Q${qIdx + 1} '${String(y).slice(2)}`,
-        startISO: bStart,
-        endISO: bEnd,
-        periodCeiling: 0,
-        periodWeighted: 0,
-        cumulativeCeiling: 0,
-        cumulativeWeighted: 0,
-        opportunities: [],
-      });
-      cursor = new Date(y, (qIdx + 1) * 3, 1);
-    }
-  }
-
-  for (const item of items) {
-    if (item.anchorDate < startISO || item.anchorDate > stopISO) continue;
-    const bucket = buckets.find(
-      (b) => item.anchorDate >= b.startISO && item.anchorDate <= b.endISO
-    );
-    if (bucket) {
-      bucket.opportunities.push(item);
-      bucket.periodCeiling += item.opportunity.estimatedValue;
-      bucket.periodWeighted += item.weightedValue;
-    }
-  }
-
-  let runningCeiling = 0;
-  let runningWeighted = 0;
-  for (const b of buckets) {
-    runningCeiling += b.periodCeiling;
-    runningWeighted += b.periodWeighted;
-    b.cumulativeCeiling = runningCeiling;
-    b.cumulativeWeighted = runningWeighted;
-  }
-
-  return buckets;
 }
 
 function computeNiceMax(rawMax: number): number {
@@ -237,8 +68,8 @@ export const PipelineForecastView: React.FC<PipelineForecastViewProps> = ({
   const defaultRange = useMemo(() => getDefaultQuarterRange(), []);
   const [startDate, setStartDate] = useState(defaultRange.startDate);
   const [stopDate, setStopDate] = useState(defaultRange.stopDate);
-  const [granularity, setGranularity] = useState<Granularity>('month');
-  const [chartMode, setChartMode] = useState<ChartMode>('cumulative');
+  const [granularity, setGranularity] = useState<ForecastGranularity>('month');
+  const [chartMode, setChartMode] = useState<ForecastChartMode>('cumulative');
   const [agencyFilter, setAgencyFilter] = useState<string>('all');
   const [stageFilter, setStageFilter] = useState<LifecycleStage | 'all'>('all');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -285,7 +116,7 @@ export const PipelineForecastView: React.FC<PipelineForecastViewProps> = ({
 
   const buckets = useMemo(() => {
     if (!isDateRangeValid) return [];
-    return buildTimeBuckets(startDate, stopDate, granularity, inRangeItems);
+    return buildForecastBuckets(startDate, stopDate, granularity, inRangeItems);
   }, [startDate, stopDate, granularity, inRangeItems, isDateRangeValid]);
 
   const selectedBucket = useMemo(
