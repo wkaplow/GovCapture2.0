@@ -601,8 +601,19 @@ async function startServer(): Promise<void> {
     }
   });
 
-  app.post('/api/pipeline/undo', requireAuth, requireWriter, (_req: AuthenticatedRequest, res) => {
+  app.post('/api/pipeline/undo', requireAuth, requireWriter, (req: AuthenticatedRequest, res) => {
     try {
+      const rawTargetId = req.body?.targetId;
+      if (rawTargetId !== undefined && rawTargetId !== null) {
+        const targetId = Number(rawTargetId);
+        if (!Number.isInteger(targetId) || targetId <= 0) {
+          res.status(400).json({ error: 'Invalid undo history entry.' });
+          return;
+        }
+        const result = db.undoPipelineToId(targetId);
+        res.json(result);
+        return;
+      }
       const result = db.undoPipelineChange();
       res.json(result);
     } catch {

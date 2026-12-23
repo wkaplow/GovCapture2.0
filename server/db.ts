@@ -95,11 +95,19 @@ export interface PipelineSnapshot {
   amendments: AmendmentRecord[];
 }
 
+export interface HistoryStackEntry {
+  id: number;
+  label: string;
+  createdAt: string;
+  actorName: string | null;
+}
+
 export interface PipelineHistoryStatus {
   canUndo: boolean;
   canRedo: boolean;
   undoLabel: string | null;
   redoLabel: string | null;
+  undoStack: HistoryStackEntry[];
 }
 
 const MAX_HISTORY_ENTRIES = 50;
@@ -1030,11 +1038,28 @@ export class GovCaptureDatabase {
   }
 
   private readHistoryStatusUnsafe(): PipelineHistoryStatus {
-    const lastApplied = this.db
+    const appliedRows = this.db
       .prepare(
-        "SELECT action_label FROM pipeline_history WHERE status = 'applied' ORDER BY id DESC LIMIT 1"
+        `SELECT h.id, h.action_label, h.created_at, u.name AS actor_name
+         FROM pipeline_history h
+         LEFT JOIN users u ON u.id = h.actor_id
+         WHERE h.status = 'applied'
+         ORDER BY h.id DESC
+         LIMIT ?`
       )
-      .get() as { action_label?: string } | undefined;
+      .all(MAX_HISTORY_ENTRIES) as {
+        id: number;
+        action_label: string;
+        created_at: string;
+        actor_name: string | null;
+      }[];
+
+    const undoStack: HistoryStackEntry[] = appliedRows.map((r) => ({
+      id: Number(r.id),
+      label: String(r.action_label),
+      createdAt: String(r.created_at),
+      actorName: r.actor_name ? String(r.actor_name) : null,
+    }));
 
     const nextUndone = this.db
       .prepare(
@@ -1042,11 +1067,14 @@ export class GovCaptureDatabase {
       )
       .get() as { action_label?: string } | undefined;
 
+    const lastApplied = undoStack[0];
+
     return {
-      canUndo: Boolean(lastApplied?.action_label),
+      canUndo: Boolean(lastApplied),
       canRedo: Boolean(nextUndone?.action_label),
-      undoLabel: lastApplied?.action_label ?? null,
+      undoLabel: lastApplied?.label ?? null,
       redoLabel: nextUndone?.action_label ?? null,
+      undoStack,
     };
   }
 
@@ -1144,6 +1172,56 @@ export class GovCaptureDatabase {
 
       return {
         ok: true,
+        undoneLabel: entry.action_label,
+        data: restored,
+        history: this.readHistoryStatusUnsafe(),
+      };
+    });
+  }
+
+  public undoPipelineToId(targetId: number): {
+    ok: boolean;
+    undoneCount: number;
+    undoneLabel: string | null;
+    data: PipelineSnapshot;
+    history: PipelineHistoryStatus;
+  } {
+    return this.runInTransaction(() => {
+      const entry = this.db
+        .prepare(
+          "SELECT id, action_label, before_snapshot FROM pipeline_history WHERE id = ? AND status = 'applied'"
+        )
+        .get(targetId) as { id: number; action_label: string; before_snapshot: string } | undefined;
+
+      if (!entry) {
+        return {
+          ok: false,
+          undoneCount: 0,
+          undoneLabel: null,
+          data: this.readPipelineUnsafe(),
+          history: this.readHistoryStatusUnsafe(),
+        };
+      }
+
+      const countRow = this.db
+        .prepare(
+          "SELECT COUNT(*) as cnt FROM pipeline_history WHERE status = 'applied' AND id >= ?"
+        )
+        .get(entry.id) as { cnt: number };
+
+      const restored = sanitizePipelineSnapshot(JSON.parse(entry.before_snapshot));
+      if (!restored) {
+        throw new Error('Stored undo snapshot is invalid.');
+      }
+
+      this.writePipelineTablesUnsafe(restored);
+      this.db
+        .prepare("UPDATE pipeline_history SET status = 'undone' WHERE status = 'applied' AND id >= ?")
+        .run(entry.id);
+
+      return {
+        ok: true,
+        undoneCount: Number(countRow.cnt || 1),
         undoneLabel: entry.action_label,
         data: restored,
         history: this.readHistoryStatusUnsafe(),

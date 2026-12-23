@@ -403,8 +403,12 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                           <span className="font-mono tabular-nums">{opp.solicitationNumber}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>NAICS {opp.naicsCode}</span>
+                          {opp.naicsCode && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>NAICS {opp.naicsCode}</span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>{opp.setAside}</span>
                           <span aria-hidden="true">·</span>
@@ -421,7 +425,8 @@ export const PipelineView: React.FC<PipelineViewProps> = ({
                           {opp.agency} / {opp.subAgency}
                         </div>
                         <div className="text-xs text-slate-500">
-                          {opp.contractVehicle} · {opp.captureManager}
+                          {opp.contractVehicle ? `${opp.contractVehicle} · ` : ''}
+                          {opp.captureManager}
                         </div>
                       </td>
 

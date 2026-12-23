@@ -19,11 +19,19 @@ function createEmptyDatabase(): GovConDatabase {
   };
 }
 
+export interface HistoryStackEntry {
+  id: number;
+  label: string;
+  createdAt: string;
+  actorName: string | null;
+}
+
 interface PipelineHistoryStatus {
   canUndo: boolean;
   canRedo: boolean;
   undoLabel: string | null;
   redoLabel: string | null;
+  undoStack: HistoryStackEntry[];
 }
 
 const EMPTY_HISTORY_STATUS: PipelineHistoryStatus = {
@@ -31,12 +39,14 @@ const EMPTY_HISTORY_STATUS: PipelineHistoryStatus = {
   canRedo: false,
   undoLabel: null,
   redoLabel: null,
+  undoStack: [],
 };
 
 interface PipelineApiResponse {
   data?: Partial<GovConDatabase> | null;
   history?: Partial<PipelineHistoryStatus> | null;
   ok?: boolean;
+  undoneCount?: number;
   undoneLabel?: string | null;
   redoneLabel?: string | null;
   error?: string;
@@ -69,11 +79,28 @@ function normalizeHistoryStatus(
   raw: Partial<PipelineHistoryStatus> | null | undefined
 ): PipelineHistoryStatus {
   if (!raw) return EMPTY_HISTORY_STATUS;
+  const undoStack: HistoryStackEntry[] = Array.isArray(raw.undoStack)
+    ? raw.undoStack
+        .filter(
+          (entry): entry is HistoryStackEntry =>
+            Boolean(entry) &&
+            typeof entry.id === 'number' &&
+            typeof entry.label === 'string' &&
+            typeof entry.createdAt === 'string'
+        )
+        .map((entry) => ({
+          id: entry.id,
+          label: entry.label,
+          createdAt: entry.createdAt,
+          actorName: typeof entry.actorName === 'string' ? entry.actorName : null,
+        }))
+    : [];
   return {
     canUndo: Boolean(raw.canUndo),
     canRedo: Boolean(raw.canRedo),
     undoLabel: typeof raw.undoLabel === 'string' ? raw.undoLabel : null,
     redoLabel: typeof raw.redoLabel === 'string' ? raw.redoLabel : null,
+    undoStack,
   };
 }
 
@@ -169,12 +196,21 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
       // Apply optimistically for instant UI responsiveness
       dbRef.current = nextDb;
       setDb(nextDb);
-      setHistoryStatus({
+      setHistoryStatus((prev) => ({
         canUndo: true,
         canRedo: false,
         undoLabel: label,
         redoLabel: null,
-      });
+        undoStack: [
+          {
+            id: -Date.now(),
+            label,
+            createdAt: new Date().toISOString(),
+            actorName: null,
+          },
+          ...prev.undoStack,
+        ].slice(0, 50),
+      }));
 
       const token = tokenRef.current;
       if (!token) return;
@@ -250,6 +286,51 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
       }
     });
   }, [enqueue]);
+
+  const undoTo = useCallback(
+    async (targetId: number): Promise<{ count: number; label: string } | null> => {
+      const token = tokenRef.current;
+      if (!canEditRef.current || !token) return null;
+
+      return enqueue(async () => {
+        try {
+          const isRealId = Number.isInteger(targetId) && targetId > 0;
+          const res = await fetch('/api/pipeline/undo', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: isRealId ? JSON.stringify({ targetId }) : undefined,
+          });
+          const payload = (await res.json().catch(() => ({}))) as PipelineApiResponse;
+          if (!res.ok) {
+            syncErrorRef.current?.(payload.error || 'Could not undo selected change.');
+            return null;
+          }
+          if (payload.data) {
+            const restored = normalizeDb(payload.data);
+            dbRef.current = restored;
+            setDb(restored);
+          }
+          if (payload.history) {
+            setHistoryStatus(normalizeHistoryStatus(payload.history));
+          }
+          if (payload.ok && typeof payload.undoneLabel === 'string') {
+            return {
+              count: typeof payload.undoneCount === 'number' ? payload.undoneCount : 1,
+              label: payload.undoneLabel,
+            };
+          }
+          return null;
+        } catch {
+          syncErrorRef.current?.('Network error while undoing change.');
+          return null;
+        }
+      });
+    },
+    [enqueue]
+  );
 
   const redo = useCallback(async (): Promise<string | null> => {
     const token = tokenRef.current;
@@ -589,6 +670,7 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
   const canRedo = canEdit && historyStatus.canRedo;
   const undoLabel = canUndo ? historyStatus.undoLabel : null;
   const redoLabel = canRedo ? historyStatus.redoLabel : null;
+  const undoStack = canEdit ? historyStatus.undoStack : [];
 
   return {
     loading,
@@ -600,7 +682,9 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     canRedo,
     undoLabel,
     redoLabel,
+    undoStack,
     undo,
+    undoTo,
     redo,
     addOpportunity,
     updateOpportunity,

@@ -397,9 +397,16 @@ export async function exportGovConPresentation(
             ? `Sub${opp.primeContractorName ? ` (Prime: ${truncateText(opp.primeContractorName, 20)})` : ''}`
             : 'Prime';
 
+        const oppMetaParts = [
+          `${opp.agency} / ${opp.subAgency}`,
+          opp.contractVehicle,
+          opp.setAside,
+          roleTag,
+        ].filter(Boolean);
+
         return [
           { text: opp.solicitationNumber, options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 8.5, color: PPTX_COLORS.slate700 } },
-          { text: `${truncateText(opp.title, 44)}\n${opp.agency} / ${opp.subAgency}  ·  ${opp.contractVehicle}  ·  ${opp.setAside}  ·  ${roleTag}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 8.5, color: PPTX_COLORS.navy } },
+          { text: `${truncateText(opp.title, 44)}\n${oppMetaParts.join('  ·  ')}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 8.5, color: PPTX_COLORS.navy } },
           { text: `0${STAGE_MAP[opp.stage].order}. ${STAGE_MAP[opp.stage].label}`, options: { fill: { color: bg }, fontFace: PPTX_FONT.body, fontSize: 9, bold: true, color: opp.stage === 'protest' ? PPTX_COLORS.red700 : PPTX_COLORS.blue700 } },
           { text: formatCompactCurrency(opp.estimatedValue), options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 9.5, bold: true, align: 'right', color: PPTX_COLORS.navy } },
           { text: `${opp.pWin}%`, options: { fill: { color: bg }, fontFace: PPTX_FONT.mono, fontSize: 9.5, align: 'right', color: PPTX_COLORS.slate700 } },

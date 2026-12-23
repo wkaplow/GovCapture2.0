@@ -305,10 +305,18 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
               <span>
                 {opportunity.agency} / {opportunity.subAgency}
               </span>
-              <span aria-hidden="true">·</span>
-              <span>{opportunity.contractVehicle}</span>
-              <span aria-hidden="true">·</span>
-              <span>NAICS {opportunity.naicsCode}</span>
+              {opportunity.contractVehicle && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{opportunity.contractVehicle}</span>
+                </>
+              )}
+              {opportunity.naicsCode && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>NAICS {opportunity.naicsCode}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span>{opportunity.setAside}</span>
             </div>

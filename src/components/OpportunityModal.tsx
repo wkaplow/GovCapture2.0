@@ -63,8 +63,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const [baseYears, setBaseYears] = useState('1');
   const [optionYears, setOptionYears] = useState('4');
   const [pWin, setPWin] = useState('40');
-  const [contractVehicle, setContractVehicle] = useState('Open Market');
-  const [naicsCode, setNaicsCode] = useState('541512');
+  const [contractVehicle, setContractVehicle] = useState('');
+  const [naicsCode, setNaicsCode] = useState('');
   const [setAside, setSetAside] = useState<SetAsideType>('Full & Open');
   const [contractorRole, setContractorRole] = useState<ContractorRole>('Prime Contractor');
   const [primeContractorName, setPrimeContractorName] = useState('');
@@ -126,8 +126,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setBaseYears('1');
       setOptionYears('4');
       setPWin('40');
-      setContractVehicle('Alliant 3');
-      setNaicsCode('541512');
+      setContractVehicle('');
+      setNaicsCode('');
       setSetAside('Full & Open');
       setContractorRole('Prime Contractor');
       setPrimeContractorName('');
@@ -190,8 +190,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
         baseYears: parsedBaseYears,
         optionYears: parsedOptionYears,
         pWin: numericPWin,
-        contractVehicle: contractVehicle.trim() || 'Open Market',
-        naicsCode: naicsCode.trim() || '541512',
+        contractVehicle: contractVehicle.trim(),
+        naicsCode: naicsCode.trim(),
         setAside,
         contractorRole,
         ...(contractorRole === 'Sub-Contractor' && primeContractorName.trim()
