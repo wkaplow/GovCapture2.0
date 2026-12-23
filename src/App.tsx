@@ -16,6 +16,7 @@ import {
   Presentation,
   Redo2,
   RotateCcw,
+  TrendingUp,
   Undo2,
   Upload,
   Users,
@@ -27,6 +28,7 @@ import { ROLE_LABEL_MAP, SafeUser } from './types/auth';
 import { AuthScreen } from './components/AuthScreen';
 import { UserManagementView } from './components/UserManagementView';
 import { PipelineView } from './components/PipelineView';
+import { PipelineForecastView } from './components/PipelineForecastView';
 import { OpportunityDetailView } from './components/OpportunityDetailView';
 import { CalendarView } from './components/CalendarView';
 import { ActivitiesMilestonesView } from './components/ActivitiesMilestonesView';
@@ -38,7 +40,14 @@ import { TenicaLogo } from './components/TenicaLogo';
 import { exportGovConPresentation } from './utils/exportPptx';
 import { diffDaysFromToday } from './utils/dateUtils';
 
-type NavSection = 'pipeline' | 'waterfall' | 'calendar' | 'activities' | 'milestones' | 'users';
+type NavSection =
+  | 'pipeline'
+  | 'forecast'
+  | 'waterfall'
+  | 'calendar'
+  | 'activities'
+  | 'milestones'
+  | 'users';
 
 export default function App() {
   // Authentication session held strictly in React memory (never localStorage/sessionStorage)
@@ -426,6 +435,8 @@ export default function App() {
     switch (activeNav) {
       case 'pipeline':
         return 'Business Development Pipeline';
+      case 'forecast':
+        return 'Pipeline Value Forecast';
       case 'waterfall':
         return 'Opportunity Timeline Waterfall';
       case 'calendar':
@@ -465,6 +476,11 @@ export default function App() {
       label: 'Pipeline',
       icon: <Briefcase className="w-4 h-4" />,
       count: navCounts.pipeline,
+    },
+    {
+      id: 'forecast',
+      label: 'Pipeline Forecast',
+      icon: <TrendingUp className="w-4 h-4" />,
     },
     {
       id: 'waterfall',
@@ -1007,6 +1023,13 @@ export default function App() {
               onSelectOpportunity={handleSelectOpportunity}
               onUpdateStage={store.updateOpportunityStage}
               onOpenNewOpportunity={handleOpenNewOpportunity}
+            />
+          ) : activeNav === 'forecast' ? (
+            <PipelineForecastView
+              opportunities={store.opportunities}
+              milestones={store.milestones}
+              activities={store.activities}
+              onSelectOpportunity={handleSelectOpportunity}
             />
           ) : activeNav === 'waterfall' ? (
             <TimelineWaterfallView
