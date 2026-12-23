@@ -261,7 +261,7 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
       naicsCode: asString(o.naicsCode, '', 64),
       setAside: VALID_SET_ASIDES.has(setAside) ? setAside : 'Full & Open',
       contractorRole,
-      contractType: asString(o.contractType, '', 64),
+      contractType: asString(o.contractType, '', 120),
       captureManager: asString(o.captureManager, '', 120),
       contractingOfficer: asString(o.contractingOfficer, '', 120),
       incumbent: asString(o.incumbent, '', 150),

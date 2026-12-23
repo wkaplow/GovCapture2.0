@@ -46,6 +46,54 @@ const CONTRACTOR_ROLE_OPTIONS: ContractorRole[] = [
   'Sub-Contractor',
 ];
 
+const CONTRACT_TYPE_OPTIONS: string[] = [
+  'Firm-Fixed-Price (FFP)',
+  'Fixed-Price with Economic Price Adjustment (FPEPA)',
+  'Fixed-Price Incentive (FPI)',
+  'Fixed-Price Contracts with Award Fees (FFP AF)',
+  'Firm-Fixed-Price, Level-of-Effort Term (FFP LOE)',
+  'Cost-Plus-Fixed-Fee (CPFF)',
+  'Cost-Plus-Incentive-Fee (CPIF)',
+  'Cost-Plus-Award-Fee (CPAF)',
+  'Time-and-Materials (T&M)',
+  'Labor-Hour (LH)',
+  'Letter Contract',
+  'Indefinite-Delivery, Indefinite-Quantity (IDIQ)',
+  'Blanket Purchase Agreement (BPA)',
+  'Basic Ordering Agreement (BOA)',
+  'Governmentwide Acquisition Contract (GWAC)',
+  'Multiple-Award Schedule (MAS / GSA Schedule)',
+  'Other Transaction Agreement (OTA)',
+  'Other',
+];
+
+const LEGACY_CONTRACT_TYPE_MAP: Record<string, string> = {
+  FFP: 'Firm-Fixed-Price (FFP)',
+  FPEPA: 'Fixed-Price with Economic Price Adjustment (FPEPA)',
+  FPI: 'Fixed-Price Incentive (FPI)',
+  'FFP AF': 'Fixed-Price Contracts with Award Fees (FFP AF)',
+  'FFP LOE': 'Firm-Fixed-Price, Level-of-Effort Term (FFP LOE)',
+  CPFF: 'Cost-Plus-Fixed-Fee (CPFF)',
+  CPIF: 'Cost-Plus-Incentive-Fee (CPIF)',
+  CPAF: 'Cost-Plus-Award-Fee (CPAF)',
+  'T&M': 'Time-and-Materials (T&M)',
+  LH: 'Labor-Hour (LH)',
+  IDIQ: 'Indefinite-Delivery, Indefinite-Quantity (IDIQ)',
+  BPA: 'Blanket Purchase Agreement (BPA)',
+  BOA: 'Basic Ordering Agreement (BOA)',
+  GWAC: 'Governmentwide Acquisition Contract (GWAC)',
+  MAS: 'Multiple-Award Schedule (MAS / GSA Schedule)',
+  'GSA Schedule': 'Multiple-Award Schedule (MAS / GSA Schedule)',
+  OTA: 'Other Transaction Agreement (OTA)',
+};
+
+function normalizeContractType(value: string | undefined): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return CONTRACT_TYPE_OPTIONS[0];
+  if (CONTRACT_TYPE_OPTIONS.includes(trimmed)) return trimmed;
+  return LEGACY_CONTRACT_TYPE_MAP[trimmed] || trimmed;
+}
+
 export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   isOpen,
   editingOpportunity,
@@ -68,7 +116,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const [setAside, setSetAside] = useState<SetAsideType>('Full & Open');
   const [contractorRole, setContractorRole] = useState<ContractorRole>('Prime Contractor');
   const [primeContractorName, setPrimeContractorName] = useState('');
-  const [contractType, setContractType] = useState('FFP');
+  const [contractType, setContractType] = useState(CONTRACT_TYPE_OPTIONS[0]);
   const [captureManager, setCaptureManager] = useState('');
   const [contractingOfficer, setContractingOfficer] = useState('');
   const [incumbent, setIncumbent] = useState('');
@@ -110,7 +158,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setSetAside(editingOpportunity.setAside);
       setContractorRole(editingOpportunity.contractorRole || 'Prime Contractor');
       setPrimeContractorName(editingOpportunity.primeContractorName || '');
-      setContractType(editingOpportunity.contractType);
+      setContractType(normalizeContractType(editingOpportunity.contractType));
       setCaptureManager(editingOpportunity.captureManager);
       setContractingOfficer(editingOpportunity.contractingOfficer);
       setIncumbent(editingOpportunity.incumbent);
@@ -131,7 +179,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setSetAside('Full & Open');
       setContractorRole('Prime Contractor');
       setPrimeContractorName('');
-      setContractType('FFP');
+      setContractType(CONTRACT_TYPE_OPTIONS[0]);
       const defaultManager =
         currentUserName ||
         users.find((u) => u.active)?.name ||
@@ -197,7 +245,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
         ...(contractorRole === 'Sub-Contractor' && primeContractorName.trim()
           ? { primeContractorName: primeContractorName.trim() }
           : {}),
-        contractType: contractType.trim() || 'FFP',
+        contractType: contractType.trim() || CONTRACT_TYPE_OPTIONS[0],
         captureManager: captureManager.trim() || 'Unassigned',
         contractingOfficer: contractingOfficer.trim() || 'TBD',
         incumbent: incumbent.trim() || 'New Requirement',
@@ -461,8 +509,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 type="text"
                 value={naicsCode}
                 onChange={(e) => setNaicsCode(e.target.value)}
-                placeholder="541512"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., 541512"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -470,13 +518,20 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Contract Type
               </label>
-              <input
-                type="text"
+              <select
                 value={contractType}
                 onChange={(e) => setContractType(e.target.value)}
-                placeholder="FFP, T&M, CPFF, Hybrid"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
-              />
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+              >
+                {!CONTRACT_TYPE_OPTIONS.includes(contractType) && contractType && (
+                  <option value={contractType}>{contractType}</option>
+                )}
+                {CONTRACT_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>

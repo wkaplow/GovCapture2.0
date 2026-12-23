@@ -618,7 +618,7 @@ export default function App() {
             className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-white/10 hover:bg-white/15 rounded transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            JSON
+            Export
           </button>
           {canEdit && (
             <>
