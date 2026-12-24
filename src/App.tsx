@@ -16,6 +16,7 @@ import {
   Presentation,
   Redo2,
   RotateCcw,
+  Target,
   TrendingUp,
   Undo2,
   Upload,
@@ -29,6 +30,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { UserManagementView } from './components/UserManagementView';
 import { PipelineView } from './components/PipelineView';
 import { PipelineForecastView } from './components/PipelineForecastView';
+import { WinThemeMatrixView } from './components/WinThemeMatrixView';
 import { OpportunityDetailView } from './components/OpportunityDetailView';
 import { CalendarView } from './components/CalendarView';
 import { ActivitiesMilestonesView } from './components/ActivitiesMilestonesView';
@@ -43,6 +45,7 @@ import { diffDaysFromToday } from './utils/dateUtils';
 type NavSection =
   | 'pipeline'
   | 'forecast'
+  | 'win_themes'
   | 'waterfall'
   | 'calendar'
   | 'activities'
@@ -59,6 +62,8 @@ export default function App() {
 
   const [activeNav, setActiveNav] = useState<NavSection>('pipeline');
   const [selectedOppId, setSelectedOppId] = useState<string | null>(null);
+  const [winThemeOppId, setWinThemeOppId] = useState<string | null>(null);
+  const [editWinThemeId, setEditWinThemeId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Opportunity, Activity & Export modal state
@@ -187,10 +192,11 @@ export default function App() {
     ).length;
     return {
       pipeline: store.opportunities.length,
+      winThemes: store.winThemeMatrix.length,
       activities: openActivities,
       milestones: upcomingMilestones,
     };
-  }, [store.opportunities, store.activities, store.milestones]);
+  }, [store.opportunities, store.winThemeMatrix, store.activities, store.milestones]);
 
   const handleOpenNewOpportunity = () => {
     if (!canEdit) return;
@@ -295,11 +301,17 @@ export default function App() {
 
   const handleSaveOpportunity = (
     data: Omit<Opportunity, 'id' | 'updatedAt'>,
-    initialTimeline?: InitialGovTimeline
+    initialTimeline?: InitialGovTimeline,
+    redirectToWinThemeMatrix = false
   ) => {
     if (!canEdit) return;
     if (editingOpp) {
       store.updateOpportunity(editingOpp.id, data);
+      if (redirectToWinThemeMatrix) {
+        setWinThemeOppId(editingOpp.id);
+        setSelectedOppId(null);
+        setActiveNav('win_themes');
+      }
       return;
     }
 
@@ -364,8 +376,14 @@ export default function App() {
     }
 
     const created = store.addOpportunity(data, initialMilestones);
-    setSelectedOppId(created.id);
-    setActiveNav('pipeline');
+    if (redirectToWinThemeMatrix) {
+      setWinThemeOppId(created.id);
+      setSelectedOppId(null);
+      setActiveNav('win_themes');
+    } else {
+      setSelectedOppId(created.id);
+      setActiveNav('pipeline');
+    }
   };
 
   const handleSelectOpportunity = (id: string) => {
@@ -391,6 +409,13 @@ export default function App() {
     showNotice('Exported pipeline backup JSON.');
   };
 
+  const handleOpenWinThemeMatrixForOpp = (opportunityId: string, themeIdToEdit?: string) => {
+    setWinThemeOppId(opportunityId);
+    setEditWinThemeId(themeIdToEdit ?? null);
+    setSelectedOppId(null);
+    setActiveNav('win_themes');
+  };
+
   const handleExportPptx = async (options: PptxExportOptions) => {
     setIsExportingPptx(true);
     try {
@@ -398,6 +423,7 @@ export default function App() {
         store.opportunities,
         store.milestones,
         store.activities,
+        store.winThemeMatrix,
         options
       );
       setPptxModalOpen(false);
@@ -437,6 +463,8 @@ export default function App() {
         return 'Business Development Pipeline';
       case 'forecast':
         return 'Pipeline Value Forecast';
+      case 'win_themes':
+        return 'Win Theme Matrix';
       case 'waterfall':
         return 'Opportunity Timeline Waterfall';
       case 'calendar':
@@ -491,6 +519,12 @@ export default function App() {
       id: 'calendar',
       label: 'Events Calendar',
       icon: <CalendarDays className="w-4 h-4" />,
+    },
+    {
+      id: 'win_themes',
+      label: 'Win Theme Matrix',
+      icon: <Target className="w-4 h-4" />,
+      count: navCounts.winThemes > 0 ? navCounts.winThemes : undefined,
     },
     {
       id: 'activities',
@@ -1005,6 +1039,15 @@ export default function App() {
               onAddAmendment={store.addAmendment}
               onToggleAmendmentAck={store.toggleAmendmentAcknowledged}
               onDeleteAmendment={store.deleteAmendment}
+              winThemeEntries={store.winThemeMatrix.filter(
+                (wt) => wt.opportunityId === selectedOpportunity.id
+              )}
+              onOpenWinThemeMatrix={() =>
+                handleOpenWinThemeMatrixForOpp(selectedOpportunity.id)
+              }
+              onEditWinThemeEntry={(winThemeId) =>
+                handleOpenWinThemeMatrixForOpp(selectedOpportunity.id, winThemeId)
+              }
             />
           ) : activeNav === 'users' ? (
             <UserManagementView
@@ -1030,6 +1073,22 @@ export default function App() {
               milestones={store.milestones}
               activities={store.activities}
               onSelectOpportunity={handleSelectOpportunity}
+            />
+          ) : activeNav === 'win_themes' ? (
+            <WinThemeMatrixView
+              opportunities={store.opportunities}
+              winThemeMatrix={store.winThemeMatrix}
+              initialOpportunityId={winThemeOppId}
+              initialEditWinThemeId={editWinThemeId}
+              onClearInitialEdit={() => setEditWinThemeId(null)}
+              canEdit={canEdit}
+              onSelectOpportunityDetail={handleSelectOpportunity}
+              onOpenNewOpportunity={handleOpenNewOpportunity}
+              onAddWinTheme={store.addWinThemeRow}
+              onUpdateWinTheme={store.updateWinThemeRow}
+              onDeleteWinTheme={store.deleteWinThemeRow}
+              onMoveWinTheme={store.moveWinThemeRow}
+              onSeedLegacyThemes={store.seedWinThemesFromLegacy}
             />
           ) : activeNav === 'waterfall' ? (
             <TimelineWaterfallView
@@ -1091,6 +1150,13 @@ export default function App() {
             setEditingOpp(null);
           }}
           onSave={handleSaveOpportunity}
+          onOpenWinThemeMatrix={(opportunityId) => {
+            if (opportunityId) {
+              setWinThemeOppId(opportunityId);
+            }
+            setSelectedOppId(null);
+            setActiveNav('win_themes');
+          }}
         />
       )}
 
@@ -1114,6 +1180,7 @@ export default function App() {
         opportunityCount={store.opportunities.length}
         milestoneCount={store.milestones.length}
         activityCount={store.activities.length}
+        winThemeCount={store.winThemeMatrix.length}
         onClose={() => setPptxModalOpen(false)}
         onExport={handleExportPptx}
       />

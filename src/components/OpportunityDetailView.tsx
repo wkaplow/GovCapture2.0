@@ -8,6 +8,7 @@ import {
   Pencil,
   Plus,
   Square,
+  Target,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
   Opportunity,
   RfpAmendment,
   STAGE_MAP,
+  WinThemeEntry,
 } from '../types/govcon';
 import {
   diffDaysFromToday,
@@ -59,6 +61,9 @@ interface OpportunityDetailViewProps {
   onAddAmendment: (am: Omit<RfpAmendment, 'id'>) => void;
   onToggleAmendmentAck: (id: string) => void;
   onDeleteAmendment: (id: string) => void;
+  winThemeEntries: WinThemeEntry[];
+  onOpenWinThemeMatrix: () => void;
+  onEditWinThemeEntry: (winThemeId: string) => void;
   canEdit?: boolean;
 }
 
@@ -96,6 +101,9 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
   onAddAmendment,
   onToggleAmendmentAck,
   onDeleteAmendment,
+  winThemeEntries,
+  onOpenWinThemeMatrix,
+  onEditWinThemeEntry,
   canEdit = true,
 }) => {
   const [activeTab, setActiveTab] = useState<'timeline' | 'activities' | 'amendments'>('timeline');
@@ -251,16 +259,29 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
             Back to Pipeline
           </button>
 
-          {canEdit && (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onEditOpportunity}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                Edit Details
-              </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenWinThemeMatrix}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#8E2439] bg-white border border-slate-300 rounded-md hover:bg-[#FDF2F4] hover:border-[#8E2439]/40 transition-colors whitespace-nowrap"
+            >
+              <Target className="w-3.5 h-3.5" />
+              Win Theme Matrix
+              <span className="font-mono tabular-nums text-slate-500">
+                ({winThemeEntries.length})
+              </span>
+            </button>
+
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={onEditOpportunity}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit Details
+                </button>
 
               {confirmDeleteOpp ? (
                 <div className="flex items-center gap-2 pl-2">
@@ -290,8 +311,9 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
                   Delete
                 </button>
               )}
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </div>
 
         {/* Title & Key Metadata */}
@@ -1330,20 +1352,60 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
 
           {/* Win Themes & Capture Strategy Column */}
           <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-5 self-start">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Win Themes & Discriminators
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Core messaging aligned to Section M evaluation criteria
-              </p>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Win Themes & Discriminators
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Core messaging aligned to Section M evaluation criteria
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenWinThemeMatrix}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#8E2439] hover:underline whitespace-nowrap shrink-0 mt-0.5"
+              >
+                Open Matrix ({winThemeEntries.length})
+              </button>
             </div>
 
-            {opportunity.winThemes.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                No win themes documented yet. Click "Edit Details" to add capture discriminators.
-              </p>
-            ) : (
+            {winThemeEntries.length > 0 ? (
+              <ol className="space-y-3.5 text-sm text-slate-700">
+                {winThemeEntries.map((entry, idx) => (
+                  <li
+                    key={entry.id}
+                    className="flex items-start justify-between gap-2.5 pb-3 border-b border-slate-100 last:border-b-0 last:pb-0"
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="font-mono text-xs text-slate-400 mt-0.5 shrink-0">
+                        {String(idx + 1).padStart(2, '0')}.
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 leading-snug">
+                          {entry.hotButton || entry.discriminator || 'Untitled Win Theme'}
+                        </div>
+                        {entry.quantifiedBenefit && (
+                          <div className="text-xs text-[#8E2439] mt-0.5 leading-relaxed">
+                            {entry.quantifiedBenefit}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => onEditWinThemeEntry(entry.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap shrink-0"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Edit
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : opportunity.winThemes.length > 0 ? (
               <ol className="space-y-3 text-sm text-slate-700">
                 {opportunity.winThemes.map((theme, idx) => (
                   <li key={idx} className="flex items-start gap-2.5">
@@ -1354,6 +1416,10 @@ export const OpportunityDetailView: React.FC<OpportunityDetailViewProps> = ({
                   </li>
                 ))}
               </ol>
+            ) : (
+              <p className="text-sm text-slate-500">
+                No win themes documented yet. Open the Win Theme Matrix to map Hot Buttons, Discriminators, Benefits, Proof, and Ghosting Angles.
+              </p>
             )}
 
             <div className="pt-4 border-t border-slate-200">

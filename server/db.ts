@@ -88,11 +88,22 @@ export interface AmendmentRecord {
   acknowledged: boolean;
 }
 
+export interface WinThemeMatrixRecord {
+  id: string;
+  opportunityId: string;
+  hotButton: string;
+  discriminator: string;
+  quantifiedBenefit: string;
+  verifiableProof: string;
+  ghostingAngle: string;
+}
+
 export interface PipelineSnapshot {
   opportunities: OpportunityRecord[];
   milestones: MilestoneRecord[];
   activities: ActivityRecord[];
   amendments: AmendmentRecord[];
+  winThemeMatrix: WinThemeMatrixRecord[];
 }
 
 export interface HistoryStackEntry {
@@ -368,7 +379,30 @@ export function sanitizePipelineSnapshot(raw: unknown): PipelineSnapshot | null 
     amendments.push(record);
   }
 
-  return { opportunities, milestones, activities, amendments };
+  const seenWinThemeIds = new Set<string>();
+  const winThemeMatrix: WinThemeMatrixRecord[] = [];
+  const rawWinThemeMatrix = Array.isArray(obj.winThemeMatrix) ? obj.winThemeMatrix : [];
+
+  for (const item of rawWinThemeMatrix) {
+    if (!item || typeof item !== 'object') continue;
+    const wt = item as Record<string, unknown>;
+    const id = asString(wt.id, '', 120).trim();
+    const opportunityId = asString(wt.opportunityId, '', 120).trim();
+    if (!id || seenWinThemeIds.has(id) || !seenOppIds.has(opportunityId)) continue;
+    seenWinThemeIds.add(id);
+
+    winThemeMatrix.push({
+      id,
+      opportunityId,
+      hotButton: asString(wt.hotButton, '', 1500),
+      discriminator: asString(wt.discriminator, '', 1500),
+      quantifiedBenefit: asString(wt.quantifiedBenefit, '', 1500),
+      verifiableProof: asString(wt.verifiableProof, '', 1500),
+      ghostingAngle: asString(wt.ghostingAngle, '', 1500),
+    });
+  }
+
+  return { opportunities, milestones, activities, amendments, winThemeMatrix };
 }
 
 export class GovCaptureDatabase {
@@ -499,6 +533,19 @@ export class GovCaptureDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_amendments_opp_id ON amendments(opportunity_id);
+
+      CREATE TABLE IF NOT EXISTS win_theme_matrix (
+        id TEXT PRIMARY KEY,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        opportunity_id TEXT NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+        hot_button TEXT NOT NULL DEFAULT '',
+        discriminator TEXT NOT NULL DEFAULT '',
+        quantified_benefit TEXT NOT NULL DEFAULT '',
+        verifiable_proof TEXT NOT NULL DEFAULT '',
+        ghosting_angle TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_win_theme_matrix_opp_id ON win_theme_matrix(opportunity_id);
 
       CREATE TABLE IF NOT EXISTS pipeline_history (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -915,12 +962,27 @@ export class GovCaptureDatabase {
       return rec;
     });
 
-    return { opportunities, milestones, activities, amendments };
+    const wtRows = this.db
+      .prepare('SELECT * FROM win_theme_matrix ORDER BY sort_order ASC, id ASC')
+      .all() as Record<string, unknown>[];
+
+    const winThemeMatrix: WinThemeMatrixRecord[] = wtRows.map((r) => ({
+      id: String(r.id),
+      opportunityId: String(r.opportunity_id),
+      hotButton: String(r.hot_button ?? ''),
+      discriminator: String(r.discriminator ?? ''),
+      quantifiedBenefit: String(r.quantified_benefit ?? ''),
+      verifiableProof: String(r.verifiable_proof ?? ''),
+      ghostingAngle: String(r.ghosting_angle ?? ''),
+    }));
+
+    return { opportunities, milestones, activities, amendments, winThemeMatrix };
   }
 
   private writePipelineTablesUnsafe(snapshot: PipelineSnapshot): void {
     // Delete child tables before parent table to respect foreign key constraints
     this.db.exec(`
+      DELETE FROM win_theme_matrix;
       DELETE FROM amendments;
       DELETE FROM activities;
       DELETE FROM milestones;
@@ -1033,6 +1095,26 @@ export class GovCaptureDatabase {
         am.extendedDeadline ? 1 : 0,
         am.newDueDate ?? null,
         am.acknowledged ? 1 : 0
+      );
+    });
+
+    const insertWt = this.db.prepare(`
+      INSERT INTO win_theme_matrix (
+        id, sort_order, opportunity_id, hot_button, discriminator,
+        quantified_benefit, verifiable_proof, ghosting_angle
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    snapshot.winThemeMatrix.forEach((wt, idx) => {
+      insertWt.run(
+        wt.id,
+        idx,
+        wt.opportunityId,
+        wt.hotButton,
+        wt.discriminator,
+        wt.quantifiedBenefit,
+        wt.verifiableProof,
+        wt.ghostingAngle
       );
     });
   }

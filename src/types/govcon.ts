@@ -241,10 +241,21 @@ export interface CalendarEventItem {
   isConfirmed?: boolean;
 }
 
+export interface WinThemeEntry {
+  id: string;
+  opportunityId: string;
+  hotButton: string;
+  discriminator: string;
+  quantifiedBenefit: string;
+  verifiableProof: string;
+  ghostingAngle: string;
+}
+
 export interface GovConDatabase {
   opportunities: Opportunity[];
   milestones: GovMilestone[];
   activities: CaptureActivity[];
   amendments: RfpAmendment[];
+  winThemeMatrix: WinThemeEntry[];
 }
 

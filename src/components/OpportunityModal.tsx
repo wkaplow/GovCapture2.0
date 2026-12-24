@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, Target, X } from 'lucide-react';
 import {
   ContractorRole,
   LIFECYCLE_STAGES,
@@ -27,8 +27,10 @@ interface OpportunityModalProps {
   onClose: () => void;
   onSave: (
     data: Omit<Opportunity, 'id' | 'updatedAt'>,
-    initialTimeline?: InitialGovTimeline
+    initialTimeline?: InitialGovTimeline,
+    redirectToWinThemeMatrix?: boolean
   ) => void;
+  onOpenWinThemeMatrix: (opportunityId?: string) => void;
 }
 
 const SET_ASIDE_OPTIONS: SetAsideType[] = [
@@ -101,6 +103,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   currentUserName,
   onClose,
   onSave,
+  onOpenWinThemeMatrix,
 }) => {
   const [solicitationNumber, setSolicitationNumber] = useState('TBR');
   const [title, setTitle] = useState('');
@@ -121,7 +124,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const [contractingOfficer, setContractingOfficer] = useState('');
   const [incumbent, setIncumbent] = useState('');
   const [summary, setSummary] = useState('');
-  const [winThemesText, setWinThemesText] = useState('');
 
   // Optional initial government timeline dates (creation only)
   const [rfiDue, setRfiDue] = useState('');
@@ -163,7 +165,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setContractingOfficer(editingOpportunity.contractingOfficer);
       setIncumbent(editingOpportunity.incumbent);
       setSummary(editingOpportunity.summary);
-      setWinThemesText(editingOpportunity.winThemes.join('\n'));
     } else {
       setSolicitationNumber('TBR');
       setTitle('');
@@ -188,7 +189,6 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setContractingOfficer('');
       setIncumbent('');
       setSummary('');
-      setWinThemesText('');
       setRfiDue('');
       setIndustryDay('');
       setFinalRfpRelease('');
@@ -208,6 +208,46 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const totalContractYears = parsedBaseYears + parsedOptionYears;
   const calculatedTotalValue = parsedValuePerYear * totalContractYears;
 
+  const buildPayload = (): Omit<Opportunity, 'id' | 'updatedAt'> => {
+    const numericPWin = Math.min(100, Math.max(0, Math.round(Number(pWin) || 0)));
+    return {
+      solicitationNumber: solicitationNumber.trim() || 'TBR',
+      title: title.trim(),
+      agency: agency.trim(),
+      subAgency: subAgency.trim() || agency.trim(),
+      stage,
+      estimatedValue: calculatedTotalValue,
+      estimatedValuePerYear: parsedValuePerYear,
+      baseYears: parsedBaseYears,
+      optionYears: parsedOptionYears,
+      pWin: numericPWin,
+      contractVehicle: contractVehicle.trim(),
+      naicsCode: naicsCode.trim(),
+      setAside,
+      contractorRole,
+      ...(contractorRole === 'Sub-Contractor' && primeContractorName.trim()
+        ? { primeContractorName: primeContractorName.trim() }
+        : {}),
+      contractType: contractType.trim() || CONTRACT_TYPE_OPTIONS[0],
+      captureManager: captureManager.trim() || 'Unassigned',
+      contractingOfficer: contractingOfficer.trim() || 'TBD',
+      incumbent: incumbent.trim() || 'New Requirement',
+      summary: summary.trim(),
+      winThemes: editingOpportunity ? editingOpportunity.winThemes : [],
+    };
+  };
+
+  const buildInitialTimeline = (): InitialGovTimeline | undefined =>
+    editingOpportunity
+      ? undefined
+      : {
+          rfiDue: rfiDue || undefined,
+          industryDay: industryDay || undefined,
+          finalRfpRelease: finalRfpRelease || undefined,
+          proposalDue: proposalDue || undefined,
+          anticipatedAward: anticipatedAward || undefined,
+        };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !agency.trim()) {
@@ -220,48 +260,23 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       return;
     }
 
-    const numericPWin = Math.min(100, Math.max(0, Math.round(Number(pWin) || 0)));
-    const themes = winThemesText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+    onSave(buildPayload(), buildInitialTimeline(), false);
+    onClose();
+  };
 
-    onSave(
-      {
-        solicitationNumber: solicitationNumber.trim() || 'TBR',
-        title: title.trim(),
-        agency: agency.trim(),
-        subAgency: subAgency.trim() || agency.trim(),
-        stage,
-        estimatedValue: calculatedTotalValue,
-        estimatedValuePerYear: parsedValuePerYear,
-        baseYears: parsedBaseYears,
-        optionYears: parsedOptionYears,
-        pWin: numericPWin,
-        contractVehicle: contractVehicle.trim(),
-        naicsCode: naicsCode.trim(),
-        setAside,
-        contractorRole,
-        ...(contractorRole === 'Sub-Contractor' && primeContractorName.trim()
-          ? { primeContractorName: primeContractorName.trim() }
-          : {}),
-        contractType: contractType.trim() || CONTRACT_TYPE_OPTIONS[0],
-        captureManager: captureManager.trim() || 'Unassigned',
-        contractingOfficer: contractingOfficer.trim() || 'TBD',
-        incumbent: incumbent.trim() || 'New Requirement',
-        summary: summary.trim(),
-        winThemes: themes,
-      },
-      editingOpportunity
-        ? undefined
-        : {
-            rfiDue: rfiDue || undefined,
-            industryDay: industryDay || undefined,
-            finalRfpRelease: finalRfpRelease || undefined,
-            proposalDue: proposalDue || undefined,
-            anticipatedAward: anticipatedAward || undefined,
-          }
-    );
+  const canSaveAndOpenMatrix =
+    !editingOpportunity &&
+    Boolean(title.trim() && agency.trim()) &&
+    (contractorRole !== 'Sub-Contractor' || Boolean(primeContractorName.trim()));
+
+  const handleWinThemeMatrixLinkClick = () => {
+    if (editingOpportunity) {
+      onClose();
+      onOpenWinThemeMatrix(editingOpportunity.id);
+      return;
+    }
+    if (!canSaveAndOpenMatrix) return;
+    onSave(buildPayload(), buildInitialTimeline(), true);
     onClose();
   };
 
@@ -644,17 +659,39 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Win Themes (one per line)
-              </label>
-              <textarea
-                rows={3}
-                value={winThemesText}
-                onChange={(e) => setWinThemesText(e.target.value)}
-                placeholder="Differentiator 1&#10;Differentiator 2"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
-              />
+            <div className="flex flex-col">
+              <div className="text-xs font-medium text-slate-700 mb-1.5">
+                Win Theme Capture
+              </div>
+              <div className="flex-1 flex flex-col justify-between gap-3 px-4 py-3 bg-slate-50 border border-slate-200 rounded-md">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Develop structured win themes with Hot Buttons, Discriminators, Quantified Benefits, Verifiable Proof, and Ghosting Angles in the Win Theme Matrix.
+                </p>
+                <div>
+                  <button
+                    type="button"
+                    disabled={!editingOpportunity && !canSaveAndOpenMatrix}
+                    onClick={handleWinThemeMatrixLinkClick}
+                    title={
+                      !editingOpportunity && !canSaveAndOpenMatrix
+                        ? 'Fill in required fields (*) to enable'
+                        : undefined
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#8E2439] hover:text-[#751C2E] hover:underline disabled:text-slate-400 disabled:hover:text-slate-400 disabled:no-underline disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    <Target className="w-3.5 h-3.5" />
+                    {editingOpportunity
+                      ? 'Open Win Theme Matrix for this Opportunity'
+                      : 'Create Opportunity & Open Win Themes Capture'}
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  {!editingOpportunity && !canSaveAndOpenMatrix && (
+                    <div className="mt-1 text-[11px] text-slate-500">
+                      Complete the required fields (*) above to enable.
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 

@@ -6,6 +6,7 @@ import {
   LifecycleStage,
   Opportunity,
   STAGE_MAP,
+  WinThemeEntry,
 } from '../types/govcon';
 import {
   diffDaysFromToday,
@@ -26,6 +27,7 @@ import {
   truncateText,
 } from './pptxWaterfallAndCalendar';
 import { buildForecastSlide } from './pptxForecast';
+import { buildWinThemeSlides } from './pptxWinThemes';
 
 import { TENICA_LOGO_SRC } from '../components/TenicaLogo';
 
@@ -50,6 +52,7 @@ export async function exportGovConPresentation(
   opportunities: Opportunity[],
   milestones: GovMilestone[],
   activities: CaptureActivity[],
+  winThemeMatrix: WinThemeEntry[],
   options: PptxExportOptions
 ): Promise<string> {
   const logoDataUri = await loadTenicaLogoDataUri();
@@ -437,6 +440,17 @@ export async function exportGovConPresentation(
       milestones,
       activities,
       options,
+      pageNum,
+      logoDataUri
+    );
+  }
+
+  // WIN THEME MATRIX SLIDES
+  if (options.includeWinThemes) {
+    pageNum = buildWinThemeSlides(
+      pptx,
+      opportunities,
+      winThemeMatrix,
       pageNum,
       logoDataUri
     );

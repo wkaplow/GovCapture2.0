@@ -11,6 +11,7 @@ export interface PptxExportOptions {
   presentationTitle: string;
   includePipeline: boolean;
   includeForecast: boolean;
+  includeWinThemes: boolean;
   includeWaterfall: boolean;
   includeCalendar: boolean;
   includeActivitiesSlide: boolean;
@@ -29,6 +30,7 @@ interface ExportPptxModalProps {
   opportunityCount: number;
   milestoneCount: number;
   activityCount: number;
+  winThemeCount: number;
   onClose: () => void;
   onExport: (options: PptxExportOptions) => Promise<void>;
 }
@@ -39,6 +41,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
   opportunityCount,
   milestoneCount,
   activityCount,
+  winThemeCount,
   onClose,
   onExport,
 }) => {
@@ -47,6 +50,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
   const [title, setTitle] = useState('TENICA Global Solutions — BD Pipeline Review');
   const [includePipeline, setIncludePipeline] = useState(true);
   const [includeForecast, setIncludeForecast] = useState(true);
+  const [includeWinThemes, setIncludeWinThemes] = useState(true);
   const [includeWaterfall, setIncludeWaterfall] = useState(true);
   const [includeCalendar, setIncludeCalendar] = useState(true);
   const [includeActivitiesSlide, setIncludeActivitiesSlide] = useState(true);
@@ -69,6 +73,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
   const nothingSelected =
     !includePipeline &&
     !includeForecast &&
+    !includeWinThemes &&
     !includeWaterfall &&
     !includeCalendar &&
     !includeActivitiesSlide;
@@ -80,6 +85,7 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
       presentationTitle: title.trim() || 'TENICA Global Solutions — BD Pipeline Review',
       includePipeline,
       includeForecast,
+      includeWinThemes,
       includeWaterfall,
       includeCalendar,
       includeActivitiesSlide,
@@ -167,6 +173,24 @@ export const ExportPptxModal: React.FC<ExportPptxModalProps> = ({
                 </div>
                 <div className="text-slate-500 mt-0.5">
                   Total Pipeline Ceiling vs. pWin-Weighted Value chart over your selected date range
+                </div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-3 p-3 border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeWinThemes}
+                onChange={(e) => setIncludeWinThemes(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 text-blue-700"
+              />
+              <div className="text-xs">
+                <div className="font-semibold text-slate-900">
+                  Initial Win Theme Matrix
+                </div>
+                <div className="text-slate-500 mt-0.5 tabular-nums">
+                  5-column pursuit strategy tables ({winThemeCount}{' '}
+                  {winThemeCount === 1 ? 'win theme' : 'win themes'} captured)
                 </div>
               </div>
             </label>

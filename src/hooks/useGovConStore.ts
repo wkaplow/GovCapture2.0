@@ -7,6 +7,7 @@ import {
   LifecycleStage,
   Opportunity,
   RfpAmendment,
+  WinThemeEntry,
 } from '../types/govcon';
 import { generateBackwardActivitiesFromMilestones, getTodayISO } from '../utils/dateUtils';
 
@@ -16,6 +17,7 @@ function createEmptyDatabase(): GovConDatabase {
     milestones: [],
     activities: [],
     amendments: [],
+    winThemeMatrix: [],
   };
 }
 
@@ -70,7 +72,13 @@ function normalizeDb(raw: Partial<GovConDatabase> | null | undefined): GovConDat
     Array.isArray(raw.activities) &&
     Array.isArray(raw.amendments)
   ) {
-    return raw as GovConDatabase;
+    return {
+      opportunities: raw.opportunities,
+      milestones: raw.milestones,
+      activities: raw.activities,
+      amendments: raw.amendments,
+      winThemeMatrix: Array.isArray(raw.winThemeMatrix) ? raw.winThemeMatrix : [],
+    };
   }
   return createEmptyDatabase();
 }
@@ -424,6 +432,7 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
         milestones: prev.milestones.filter((m) => m.opportunityId !== id),
         activities: prev.activities.filter((a) => a.opportunityId !== id),
         amendments: prev.amendments.filter((am) => am.opportunityId !== id),
+        winThemeMatrix: prev.winThemeMatrix.filter((wt) => wt.opportunityId !== id),
       }));
     },
     [commit]
@@ -634,6 +643,101 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     [commit]
   );
 
+  // Win Theme Matrix CRUD
+  const addWinThemeRow = useCallback(
+    (input: Omit<WinThemeEntry, 'id'>): WinThemeEntry => {
+      const created: WinThemeEntry = { ...input, id: makeId('wt') };
+      const shortHot = input.hotButton.trim().slice(0, 42);
+      commit(
+        shortHot ? `Add win theme "${shortHot}"` : 'Add win theme row',
+        (prev) => ({
+          ...prev,
+          winThemeMatrix: [...prev.winThemeMatrix, created],
+        })
+      );
+      return created;
+    },
+    [commit]
+  );
+
+  const updateWinThemeRow = useCallback(
+    (id: string, updates: Partial<Omit<WinThemeEntry, 'id' | 'opportunityId'>>) => {
+      commit('Edit win theme matrix row', (prev) => ({
+        ...prev,
+        winThemeMatrix: prev.winThemeMatrix.map((row) =>
+          row.id === id ? { ...row, ...updates } : row
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const deleteWinThemeRow = useCallback(
+    (id: string) => {
+      commit('Delete win theme row', (prev) => ({
+        ...prev,
+        winThemeMatrix: prev.winThemeMatrix.filter((row) => row.id !== id),
+      }));
+    },
+    [commit]
+  );
+
+  const moveWinThemeRow = useCallback(
+    (id: string, direction: 'up' | 'down') => {
+      commit('Reorder win theme matrix', (prev) => {
+        const target = prev.winThemeMatrix.find((r) => r.id === id);
+        if (!target) return prev;
+        const oppRows = prev.winThemeMatrix.filter(
+          (r) => r.opportunityId === target.opportunityId
+        );
+        const idx = oppRows.findIndex((r) => r.id === id);
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (idx < 0 || swapIdx < 0 || swapIdx >= oppRows.length) return prev;
+
+        const reorderedOpp = [...oppRows];
+        const [moved] = reorderedOpp.splice(idx, 1);
+        reorderedOpp.splice(swapIdx, 0, moved);
+
+        let oppCursor = 0;
+        const nextAll = prev.winThemeMatrix.map((row) =>
+          row.opportunityId === target.opportunityId ? reorderedOpp[oppCursor++] : row
+        );
+        return {
+          ...prev,
+          winThemeMatrix: nextAll,
+        };
+      });
+    },
+    [commit]
+  );
+
+  const seedWinThemesFromLegacy = useCallback(
+    (opportunityId: string): number => {
+      if (!canEditRef.current) return 0;
+      const opp = dbRef.current.opportunities.find((o) => o.id === opportunityId);
+      if (!opp || opp.winThemes.length === 0) return 0;
+      const seeded: WinThemeEntry[] = opp.winThemes
+        .map((theme) => theme.trim())
+        .filter(Boolean)
+        .map((theme) => ({
+          id: makeId('wt'),
+          opportunityId,
+          hotButton: '',
+          discriminator: theme,
+          quantifiedBenefit: '',
+          verifiableProof: '',
+          ghostingAngle: '',
+        }));
+      if (seeded.length === 0) return 0;
+      commit(`Import ${seeded.length} existing win themes`, (prev) => ({
+        ...prev,
+        winThemeMatrix: [...prev.winThemeMatrix, ...seeded],
+      }));
+      return seeded.length;
+    },
+    [commit]
+  );
+
   const exportJson = useCallback((): string => {
     return JSON.stringify(db, null, 2);
   }, [db]);
@@ -653,7 +757,7 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
         ) {
           return { ok: false, error: 'Invalid backup format: missing required collections.' };
         }
-        commit('Import pipeline JSON', () => parsed as GovConDatabase);
+        commit('Import pipeline JSON', () => normalizeDb(parsed));
         return { ok: true };
       } catch {
         return { ok: false, error: 'Could not parse JSON file.' };
@@ -678,6 +782,7 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     milestones: db.milestones,
     activities: db.activities,
     amendments: db.amendments,
+    winThemeMatrix: db.winThemeMatrix,
     canUndo,
     canRedo,
     undoLabel,
@@ -703,6 +808,11 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     addAmendment,
     toggleAmendmentAcknowledged,
     deleteAmendment,
+    addWinThemeRow,
+    updateWinThemeRow,
+    deleteWinThemeRow,
+    moveWinThemeRow,
+    seedWinThemesFromLegacy,
     exportJson,
     importJson,
     resetToSampleData,
