@@ -4,7 +4,7 @@ import {
   CalendarDays,
   CheckSquare,
   ChevronDown,
-  Download,
+  Database,
   Flag,
   GanttChart,
   History,
@@ -13,13 +13,10 @@ import {
   LogOut,
   Menu,
   Plus,
-  Presentation,
   Redo2,
-  RotateCcw,
   Target,
   TrendingUp,
   Undo2,
-  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -31,6 +28,7 @@ import { UserManagementView } from './components/UserManagementView';
 import { PipelineView } from './components/PipelineView';
 import { PipelineForecastView } from './components/PipelineForecastView';
 import { WinThemeMatrixView } from './components/WinThemeMatrixView';
+import { DataManagementView } from './components/DataManagementView';
 import { OpportunityDetailView } from './components/OpportunityDetailView';
 import { CalendarView } from './components/CalendarView';
 import { ActivitiesMilestonesView } from './components/ActivitiesMilestonesView';
@@ -50,6 +48,7 @@ type NavSection =
   | 'calendar'
   | 'activities'
   | 'milestones'
+  | 'data_management'
   | 'users';
 
 export default function App() {
@@ -73,12 +72,10 @@ export default function App() {
   const [pptxModalOpen, setPptxModalOpen] = useState(false);
   const [isExportingPptx, setIsExportingPptx] = useState(false);
 
-  // Reset confirmation, undo stack dropdown & banner feedback
-  const [confirmReset, setConfirmReset] = useState(false);
+  // Undo stack dropdown & banner feedback
   const [undoMenuOpen, setUndoMenuOpen] = useState(false);
   const [hoveredUndoIndex, setHoveredUndoIndex] = useState<number | null>(null);
   const [dataBanner, setDataBanner] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const undoMenuRef = useRef<HTMLDivElement>(null);
 
   const showNotice = useCallback((message: string) => {
@@ -170,7 +167,6 @@ export default function App() {
     setEditingOpp(null);
     setEditingActivity(null);
     setMobileMenuOpen(false);
-    setConfirmReset(false);
     if (token) {
       fetch('/api/auth/logout', {
         method: 'POST',
@@ -435,23 +431,21 @@ export default function App() {
     }
   };
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!canEdit) return;
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = store.importJson(String(reader.result || ''));
-      if (result.ok) {
-        setSelectedOppId(null);
-        setDataBanner('Imported pipeline dataset successfully.');
-      } else {
-        setDataBanner(result.error || 'Import failed.');
-      }
-      setTimeout(() => setDataBanner(null), 5000);
-    };
-    reader.readAsText(file);
-    e.target.value = '';
+  const handleImportJsonText = (jsonText: string): { ok: boolean; error?: string } => {
+    const result = store.importJson(jsonText);
+    if (result.ok) {
+      setSelectedOppId(null);
+      showNotice('Imported pipeline dataset successfully.');
+    } else {
+      showNotice(result.error || 'Import failed.');
+    }
+    return result;
+  };
+
+  const handleClearAllData = () => {
+    store.resetToSampleData();
+    setSelectedOppId(null);
+    showNotice('Cleared pipeline data.');
   };
 
   const breadcrumbTrail = useMemo(() => {
@@ -473,6 +467,8 @@ export default function App() {
         return 'Internal Capture Activities';
       case 'milestones':
         return 'Government Timeline Milestones';
+      case 'data_management':
+        return 'Data Management';
       case 'users':
         return 'Users & Access Control';
     }
@@ -537,6 +533,11 @@ export default function App() {
       label: 'Gov Milestones',
       icon: <Flag className="w-4 h-4" />,
       count: navCounts.milestones,
+    },
+    {
+      id: 'data_management',
+      label: 'Data Management',
+      icon: <Database className="w-4 h-4" />,
     },
     {
       id: 'users',
@@ -646,90 +647,6 @@ export default function App() {
           </div>
         </div>
       </nav>
-
-      {/* Exports & Data Controls */}
-      <div className="p-4 border-t border-white/10 space-y-2 text-xs shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            setPptxModalOpen(true);
-            setMobileMenuOpen(false);
-          }}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 font-medium text-white bg-[#8E2439] hover:bg-[#751C2E] rounded transition-colors whitespace-nowrap"
-        >
-          <Presentation className="w-3.5 h-3.5" />
-          Export PowerPoint (.pptx)
-        </button>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExport}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-white/10 hover:bg-white/15 rounded transition-colors whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export
-          </button>
-          {canEdit && (
-            <>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-300 bg-white/10 hover:bg-white/15 rounded transition-colors whitespace-nowrap"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Import
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json"
-                onChange={handleImportFile}
-                className="hidden"
-              />
-            </>
-          )}
-        </div>
-
-        {canEdit &&
-          store.opportunities.length > 0 &&
-          (confirmReset ? (
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-amber-300">Clear all data?</span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    store.resetToSampleData();
-                    setSelectedOppId(null);
-                    setConfirmReset(false);
-                    setDataBanner('Cleared pipeline data.');
-                    setTimeout(() => setDataBanner(null), 4000);
-                  }}
-                  className="px-2 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
-                >
-                  Yes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-2 py-1 bg-slate-800 text-slate-300 rounded hover:bg-slate-700"
-                >
-                  No
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-slate-400 hover:text-slate-200 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear All Data
-            </button>
-          ))}
-      </div>
 
       {/* Signed-In User Account Footer */}
       <div className="px-4 py-3 border-t border-white/10 flex items-center justify-between gap-2 shrink-0 bg-black/25">
@@ -1048,6 +965,24 @@ export default function App() {
               onEditWinThemeEntry={(winThemeId) =>
                 handleOpenWinThemeMatrixForOpp(selectedOpportunity.id, winThemeId)
               }
+            />
+          ) : activeNav === 'data_management' ? (
+            <DataManagementView
+              opportunities={store.opportunities}
+              users={systemUsers}
+              opportunityCount={store.opportunities.length}
+              milestoneCount={store.milestones.length}
+              activityCount={store.activities.length}
+              amendmentCount={store.amendments.length}
+              winThemeCount={store.winThemeMatrix.length}
+              defaultCaptureManager={currentUser.name}
+              canEdit={canEdit}
+              onOpenPptxExport={() => setPptxModalOpen(true)}
+              onExportJson={handleExport}
+              onImportJson={handleImportJsonText}
+              onIngestExcel={store.ingestExcelOpportunities}
+              onClearAllData={handleClearAllData}
+              onNotify={showNotice}
             />
           ) : activeNav === 'users' ? (
             <UserManagementView

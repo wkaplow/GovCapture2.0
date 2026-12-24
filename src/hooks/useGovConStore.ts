@@ -28,6 +28,13 @@ export interface HistoryStackEntry {
   actorName: string | null;
 }
 
+export interface ExcelIngestOperation {
+  action: 'add' | 'replace';
+  existingOpportunityId?: string;
+  opportunity: Omit<Opportunity, 'id' | 'updatedAt'>;
+  initialMilestones: Omit<GovMilestone, 'id' | 'opportunityId'>[];
+}
+
 interface PipelineHistoryStatus {
   canUndo: boolean;
   canRedo: boolean;
@@ -766,6 +773,100 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     [commit]
   );
 
+  const ingestExcelOpportunities = useCallback(
+    (operations: ExcelIngestOperation[]): { added: number; replaced: number } => {
+      if (!canEditRef.current || operations.length === 0) {
+        return { added: 0, replaced: 0 };
+      }
+
+      const today = getTodayISO();
+      let addedCount = 0;
+      let replacedCount = 0;
+
+      for (const op of operations) {
+        if (op.action === 'replace' && op.existingOpportunityId) {
+          replacedCount += 1;
+        } else if (op.action === 'add') {
+          addedCount += 1;
+        }
+      }
+
+      if (addedCount === 0 && replacedCount === 0) {
+        return { added: 0, replaced: 0 };
+      }
+
+      const labelParts: string[] = [];
+      if (addedCount > 0) labelParts.push(`${addedCount} added`);
+      if (replacedCount > 0) labelParts.push(`${replacedCount} replaced`);
+      const label = `Excel ingest: ${labelParts.join(', ')}`;
+
+      commit(label, (prev) => {
+        const nextOpportunities = [...prev.opportunities];
+        const nextMilestones = [...prev.milestones];
+        const newlyAdded: Opportunity[] = [];
+
+        for (const op of operations) {
+          if (op.action === 'replace' && op.existingOpportunityId) {
+            const idx = nextOpportunities.findIndex((o) => o.id === op.existingOpportunityId);
+            if (idx >= 0) {
+              const existing = nextOpportunities[idx];
+              nextOpportunities[idx] = {
+                ...op.opportunity,
+                id: existing.id,
+                winThemes: existing.winThemes,
+                updatedAt: today,
+              };
+
+              for (const ms of op.initialMilestones) {
+                const existingMsIdx = nextMilestones.findIndex(
+                  (m) => m.opportunityId === existing.id && m.type === ms.type
+                );
+                if (existingMsIdx >= 0) {
+                  nextMilestones[existingMsIdx] = {
+                    ...nextMilestones[existingMsIdx],
+                    date: ms.date,
+                  };
+                } else {
+                  nextMilestones.push({
+                    ...ms,
+                    id: makeId('ms'),
+                    opportunityId: existing.id,
+                  });
+                }
+              }
+              continue;
+            }
+          }
+
+          if (op.action === 'add') {
+            const created: Opportunity = {
+              ...op.opportunity,
+              id: makeId('opp'),
+              updatedAt: today,
+            };
+            newlyAdded.push(created);
+            for (const ms of op.initialMilestones) {
+              nextMilestones.push({
+                ...ms,
+                id: makeId('ms'),
+                opportunityId: created.id,
+              });
+            }
+          }
+        }
+
+        return {
+          ...prev,
+          opportunities: [...newlyAdded, ...nextOpportunities],
+          milestones: nextMilestones,
+        };
+      });
+
+      return { added: addedCount, replaced: replacedCount };
+    },
+    [commit]
+  );
+
   const resetToSampleData = useCallback(() => {
     commit('Clear pipeline data', () => createEmptyDatabase());
   }, [commit]);
@@ -815,6 +916,7 @@ export function useGovConStore({ authToken, canEdit, onSyncError }: UseGovConSto
     seedWinThemesFromLegacy,
     exportJson,
     importJson,
+    ingestExcelOpportunities,
     resetToSampleData,
   };
 }

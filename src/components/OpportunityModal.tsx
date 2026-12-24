@@ -110,10 +110,10 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
   const [agency, setAgency] = useState('');
   const [subAgency, setSubAgency] = useState('');
   const [stage, setStage] = useState<LifecycleStage>('initial_capture');
-  const [estimatedValuePerYear, setEstimatedValuePerYear] = useState('5000000');
-  const [baseYears, setBaseYears] = useState('1');
-  const [optionYears, setOptionYears] = useState('4');
-  const [pWin, setPWin] = useState('40');
+  const [estimatedValuePerYear, setEstimatedValuePerYear] = useState('');
+  const [baseYears, setBaseYears] = useState('');
+  const [optionYears, setOptionYears] = useState('');
+  const [pWin, setPWin] = useState('');
   const [contractVehicle, setContractVehicle] = useState('');
   const [naicsCode, setNaicsCode] = useState('');
   const [setAside, setSetAside] = useState<SetAsideType>('Full & Open');
@@ -171,10 +171,10 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
       setAgency('');
       setSubAgency('');
       setStage('initial_capture');
-      setEstimatedValuePerYear('5000000');
-      setBaseYears('1');
-      setOptionYears('4');
-      setPWin('40');
+      setEstimatedValuePerYear('');
+      setBaseYears('');
+      setOptionYears('');
+      setPWin('');
       setContractVehicle('');
       setNaicsCode('');
       setSetAside('Full & Open');
@@ -320,7 +320,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Enterprise Cloud Security Operations Support"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -333,7 +333,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={solicitationNumber}
                 onChange={(e) => setSolicitationNumber(e.target.value)}
                 placeholder="e.g., W52P1J-27-R-0042"
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -347,7 +347,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={agency}
                 onChange={(e) => setAgency(e.target.value)}
                 placeholder="e.g., DoD, DHS, VA, HHS"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -360,7 +360,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={subAgency}
                 onChange={(e) => setSubAgency(e.target.value)}
                 placeholder="e.g., DISA, CISA, CMS"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -391,7 +391,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 step={100000}
                 value={estimatedValuePerYear}
                 onChange={(e) => setEstimatedValuePerYear(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., 5000000"
+                className="w-full px-3 py-2 text-sm tabular-nums placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -406,7 +407,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 step={0.5}
                 value={baseYears}
                 onChange={(e) => setBaseYears(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., 1"
+                className="w-full px-3 py-2 text-sm tabular-nums placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -421,7 +423,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 step={0.5}
                 value={optionYears}
                 onChange={(e) => setOptionYears(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., 4"
+                className="w-full px-3 py-2 text-sm tabular-nums placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -466,8 +469,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                   required
                   value={primeContractorName}
                   onChange={(e) => setPrimeContractorName(e.target.value)}
-                  placeholder="Enter the Prime Contractor company name"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  placeholder="e.g., Lockheed Martin, Leidos"
+                  className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
                 />
               </div>
             )}
@@ -482,7 +485,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 max={100}
                 value={pWin}
                 onChange={(e) => setPWin(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., 40"
+                className="w-full px-3 py-2 text-sm tabular-nums placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -512,7 +516,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={contractVehicle}
                 onChange={(e) => setContractVehicle(e.target.value)}
                 placeholder="e.g., Alliant 3, OASIS+, GSA MAS"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -525,7 +529,7 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 value={naicsCode}
                 onChange={(e) => setNaicsCode(e.target.value)}
                 placeholder="e.g., 541512"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -569,8 +573,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 type="text"
                 value={contractingOfficer}
                 onChange={(e) => setContractingOfficer(e.target.value)}
-                placeholder="Name / Office"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., Jane Smith / ACC-APG"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
 
@@ -582,8 +586,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 type="text"
                 value={incumbent}
                 onChange={(e) => setIncumbent(e.target.value)}
-                placeholder="Incumbent or New Requirement"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., Booz Allen Hamilton or New Requirement"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
           </div>
@@ -655,8 +659,8 @@ export const OpportunityModal: React.FC<OpportunityModalProps> = ({
                 rows={3}
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Scope, technical environment, and acquisition posture..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                placeholder="e.g., Scope, technical environment, and acquisition posture"
+                className="w-full px-3 py-2 text-sm placeholder:text-slate-400 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
               />
             </div>
             <div className="flex flex-col">
